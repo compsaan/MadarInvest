@@ -1,0 +1,32 @@
+name: Clean Madar history
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  clean:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Squash branches to single snapshot
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch --prune origin "+refs/heads/*:refs/remotes/origin/*" "+refs/tags/*:refs/tags/*"
+          for b in main android-app; do
+            tree=$(git rev-parse "refs/remotes/origin/$b^{tree}")
+            if git ls-tree -r --name-only "refs/remotes/origin/$b" | grep -E '^signing/|\.jks(\.b64)?$|password\.b64$'; then echo "signing material still in $b"; exit 1; fi
+            commit=$(git commit-tree "$tree" -m "Snapshot: latest $b (history cleaned 2026-12-25) [skip ci]")
+            echo "$b $commit" >> /tmp/newcommits.txt
+          done
+          main_commit=$(awk '$1=="main"{print $2}' /tmp/newcommits.txt)
+          android_commit=$(awk '$1=="android-app"{print $2}' /tmp/newcommits.txt)
+          pushes="+$main_commit:refs/heads/main +$android_commit:refs/heads/android-app"
+          for t in $(git tag -l); do pushes="$pushes +$android_commit:refs/tags/$t"; done
+          git push origin $pushes
+          for b in $(git for-each-ref --format='%(refname:strip=3)' refs/remotes/origin); do
+            if [ "$b" != "main" ] && [ "$b" != "android-app" ] && [ "$b" != "HEAD" ]; then git push origin --delete "$b" || true; fi
+          done
+          echo "history cleaned"

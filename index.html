@@ -1,0 +1,2093 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#050505">
+<meta name="description" content="Madar — منصة استثمار الأصول الرقمية">
+<title>Madar</title>
+<style>
+:root{
+  --bg:#000000; --surface:#0A0A0A; --card:#101010; --card2:#171717;
+  --violet:#FFB800; --violet-light:#FFD35C; --blue-violet:#E8A33D;
+  --text:#FFFFFF; --muted:#A3A3A3; --green:#49C98B; --red:#E36B7B;
+  --border:rgba(255,184,0,.16); --border-soft:rgba(255,255,255,.08);
+  --radius:24px; --radius-sm:16px;
+  --font:"Cairo","IBM Plex Sans Arabic","Segoe UI",Tahoma,system-ui,-apple-system,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth;background:#000;overscroll-behavior-y:none}
+body{
+  font-family:var(--font);background:var(--bg);color:var(--text);
+  min-height:100dvh;overflow-x:hidden;line-height:1.6;
+}
+body::before{
+  content:"";position:fixed;top:-12vh;left:0;right:0;height:124vh;z-index:-1;pointer-events:none;
+  transform:translateZ(0);will-change:transform;backface-visibility:hidden;
+  background:
+    radial-gradient(ellipse 90% 42% at 50% -8%,rgba(255,184,0,.12),transparent 65%),
+    radial-gradient(ellipse 55% 30% at 100% 108%,rgba(232,163,61,.18),transparent 70%),
+    radial-gradient(ellipse 45% 26% at 0% 104%,rgba(255,184,0,.14),transparent 70%);
+}
+button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit}
+input,select,textarea{font-family:inherit}
+a{color:var(--violet-light)}
+:focus-visible{outline:2px solid var(--violet-light);outline-offset:2px;border-radius:8px}
+.ltr{direction:ltr;unicode-bidi:isolate}
+.icon{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.icon-sm{width:18px;height:18px}
+
+/* ---------- layout ---------- */
+#app{max-width:560px;margin:0 auto;padding:0 18px calc(112px + env(safe-area-inset-bottom))}
+#app.no-nav{padding-bottom:calc(28px + env(safe-area-inset-bottom))}
+.screen{display:none;animation:fadeIn .28s ease}
+.screen.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.sidebar{display:none}
+@media(min-width:1024px){
+  body.in-app{display:flex}
+  body.in-app .sidebar{
+    display:flex;flex-direction:column;gap:6px;width:264px;flex:none;
+    position:sticky;top:0;height:100dvh;padding:30px 20px;
+    border-inline-end:1px solid var(--border-soft);
+    background:rgba(17,17,17,.72);backdrop-filter:blur(14px);
+  }
+  .sidebar .brand{margin-bottom:26px}
+  .side-link{display:flex;align-items:center;gap:12px;padding:13px 16px;border-radius:16px;color:var(--muted);font-size:16px;text-align:start;width:100%;transition:.2s}
+  .side-link:hover{color:var(--text);background:var(--card)}
+  .side-link.active{color:#111;background:linear-gradient(135deg,var(--violet),var(--blue-violet))}
+  .side-note{margin-top:auto;font-size:13px;color:var(--muted);background:var(--card);border:1px solid var(--border-soft);border-radius:16px;padding:14px}
+  #app{flex:1;max-width:980px;padding:34px 40px 60px}
+  #bottomNav{display:none!important}
+  .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}
+  .topbar,.page-head{padding-top:22px!important}
+  .welcome{padding-top:40px!important}
+  .auth-head{padding-top:30px!important}
+}
+
+/* ---------- brand / logo ---------- */
+.brand{display:flex;align-items:center;gap:12px}
+.logo-mark{width:46px;height:46px;flex:none}
+.brand-name{font-size:24px;font-weight:800;line-height:1.2}
+.brand-sub{font-size:13px;color:var(--muted);letter-spacing:.4px}
+
+/* ---------- welcome ---------- */
+.welcome{padding-top:calc(env(safe-area-inset-top,0px) + 58px);text-align:center;max-width:430px;margin:0 auto}
+.welcome .brand{justify-content:center}
+.welcome .logo-mark{width:58px;height:58px;border-radius:16px}
+.welcome .brand-name{font-size:30px;letter-spacing:.3px}
+.welcome h1{font-size:27px;font-weight:800;line-height:1.5;margin:28px 0 10px}
+.welcome .lead{color:var(--muted);font-size:16.5px;line-height:1.75;max-width:330px;margin:0 auto}
+.coin-stack{position:relative;height:158px;margin:34px 4px 34px}
+.stack-card{position:absolute;border-radius:18px;padding:13px 16px;text-align:start;
+  border:1px solid rgba(255,255,255,.16);box-shadow:0 16px 34px rgba(0,0,0,.5)}
+.stack-card .row{display:flex;align-items:center;gap:9px}
+.coin-dot{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;flex:none;
+  background:rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.3);font-size:12px;font-weight:800}
+.stack-card small{display:block;font-size:12.5px;opacity:.78;margin-top:2px}
+.stack-card b{font-size:15px}
+.stack-1{top:0;inset-inline:15%;transform:rotate(-3deg);background:linear-gradient(135deg,#3A3A3A,#222);color:#fff}
+.stack-2{top:44px;inset-inline:7.5%;transform:rotate(1.5deg);background:linear-gradient(135deg,#8A6D1F,#5C4A12);color:#fff}
+.stack-3{top:88px;inset-inline:0;transform:rotate(-1.5deg);background:linear-gradient(135deg,var(--violet),var(--blue-violet));color:#111}
+.welcome .btn{border-radius:16px}
+.features{display:flex;justify-content:center;gap:26px;margin:24px 0 4px;color:var(--muted);font-size:13px}
+.feature{display:flex;flex-direction:column;align-items:center;gap:9px}
+.feature .f-ico{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;background:var(--card);border:1px solid rgba(255,184,0,.35)}
+.feature .icon{width:24px;height:24px;color:#FFB800}
+.risk-note{margin-top:20px;font-size:12px;color:var(--muted);text-align:center;line-height:1.7}
+
+/* ---------- buttons / forms ---------- */
+.btn{
+  display:flex;align-items:center;justify-content:center;gap:9px;width:100%;
+  min-height:56px;border-radius:18px;font-size:17px;font-weight:700;padding:13px 20px;transition:.2s;
+}
+.btn-primary{background:linear-gradient(135deg,var(--violet),var(--blue-violet));color:#111;box-shadow:0 12px 30px rgba(255,184,0,.35)}
+.btn-primary:hover{filter:brightness(1.1)}
+.btn-ghost{background:var(--card);border:1px solid var(--border);color:var(--text)}
+.btn-ghost:hover{border-color:var(--violet-light)}
+.welcome{position:relative}
+.dl-icon{position:absolute;top:calc(env(safe-area-inset-top,0px) + 18px);left:14px;width:40px;height:40px;border-radius:12px;background:var(--card);border:1px solid rgba(255,184,0,.45);color:#FFB800;display:none;align-items:center;justify-content:center;text-decoration:none;z-index:5}
+.dl-icon.show{display:flex}
+.dl-icon svg{width:20px;height:20px}
+.btn[disabled]{opacity:.45;cursor:not-allowed;box-shadow:none}
+.btn + .btn{margin-top:12px}
+.btn-sm{min-height:46px;font-size:15px;border-radius:14px;width:auto;padding:9px 18px}
+.link-btn{color:var(--violet-light);font-size:15px;font-weight:600;padding:8px 4px}
+.link-btn:hover{text-decoration:underline}
+.form-card{background:var(--surface);border:1px solid var(--border-soft);border-radius:var(--radius);padding:26px 22px;margin-top:22px}
+.auth-head{padding-top:calc(env(safe-area-inset-top,0px) + 48px);text-align:center}
+.auth-head .brand{justify-content:center}
+.auth-head h1{font-size:28px;font-weight:800;margin-top:20px}
+.auth-head p{color:var(--muted);margin-top:6px}
+.field{margin-bottom:16px;text-align:start}
+.field label{display:block;font-size:14.5px;font-weight:600;margin-bottom:8px}
+.input-wrap{position:relative}
+.input{
+  width:100%;min-height:56px;background:var(--card);border:1px solid var(--border-soft);
+  border-radius:16px;color:var(--text);font-size:16.5px;padding:13px 16px;transition:.2s;
+}
+.input::placeholder{color:#6E6E6E}
+.input:focus{outline:none;border-color:var(--violet);box-shadow:0 0 0 3px rgba(255,184,0,.25)}
+.input[disabled]{opacity:.5}
+select.input{appearance:none}
+.eye-btn{position:absolute;inset-inline-end:8px;top:50%;transform:translateY(-50%);width:44px;height:44px;display:grid;place-items:center;color:var(--muted);border-radius:12px}
+.eye-btn:hover{color:var(--text)}
+.has-eye .input{padding-inline-end:56px}
+.field-error{display:none;color:var(--red);font-size:13.5px;margin-top:7px}
+.field.invalid .input{border-color:var(--red)}
+.field.invalid .field-error{display:block}
+.strength{height:6px;border-radius:99px;background:var(--card2);margin-top:10px;overflow:hidden}
+.strength-bar{height:100%;width:0;border-radius:99px;background:var(--red);transition:.3s}
+.strength-label{font-size:12.5px;color:var(--muted);margin-top:6px}
+.check-row{display:flex;align-items:center;gap:9px;margin:4px 0 18px;font-size:12.5px;color:var(--muted);white-space:nowrap}
+.check-row input[type=checkbox]{appearance:none;-webkit-appearance:none;width:22px;height:22px;flex:none;border-radius:7px;border:1.5px solid rgba(255,184,0,.45);background:var(--card);cursor:pointer;position:relative;transition:.15s}
+.check-row input[type=checkbox]:checked{background:var(--violet);border-color:var(--violet)}
+.check-row input[type=checkbox]:checked::after{content:"✓";position:absolute;inset:0;display:grid;place-items:center;color:#111;font-size:14px;font-weight:900}
+.check-row input{width:22px;height:22px;flex:none;accent-color:var(--violet);margin-top:2px}
+.form-msg{display:none;border-radius:14px;padding:13px 16px;font-size:14.5px;margin-bottom:16px;text-align:start}
+.form-msg.error{display:block;background:rgba(227,107,123,.1);border:1px solid rgba(227,107,123,.3);color:#F3B7C0}
+.form-msg.success{display:block;background:rgba(73,201,139,.1);border:1px solid rgba(73,201,139,.3);color:#A9E6C6}
+.form-msg.info{display:block;background:rgba(255,184,0,.12);border:1px solid var(--border);color:#FFE9B0}
+.auth-switch{text-align:center;margin-top:20px;color:var(--muted);font-size:15px}
+.code-input{text-align:center;font-size:26px;letter-spacing:10px;font-weight:700}
+
+/* ---------- app chrome ---------- */
+.topbar{display:flex;align-items:center;gap:12px;padding:max(28px,calc(env(safe-area-inset-top,0px) + 9px)) 0 6px}
+.avatar{width:48px;height:48px;border-radius:50%;flex:none;display:grid;place-items:center;
+  background:linear-gradient(135deg,var(--violet),var(--blue-violet));color:#fff;font-weight:800;font-size:19px;border:2px solid rgba(255,184,0,.45)}
+.topbar .hello{flex:1;min-width:0}
+.topbar .hello small{display:block;color:var(--muted);font-size:13px}
+.topbar .hello b{font-size:17.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.icon-btn{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:var(--card);border:1px solid var(--border-soft);color:var(--text);flex:none;transition:.2s}
+.icon-btn:hover{border-color:var(--violet-light)}
+.wallet-picker{display:inline-flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--border-soft);
+  border-radius:99px;padding:8px 16px;font-size:14px;font-weight:600;margin-top:14px}
+.wallet-picker .dots{display:flex}
+.wallet-picker .dots i{width:18px;height:18px;border-radius:50%;border:2px solid var(--card);display:block}
+.wallet-picker .dots i:nth-child(1){background:var(--green)}
+.wallet-picker .dots i:nth-child(2){background:#E8A33D;margin-inline-start:-7px}
+.wallet-picker .dots i:nth-child(3){background:var(--blue-violet);margin-inline-start:-7px}
+.page-head{display:flex;align-items:center;gap:12px;padding:max(28px,calc(env(safe-area-inset-top,0px) + 9px)) 0 4px}
+.page-head h1{font-size:26px;font-weight:800;flex:1}
+.page-sub{color:var(--muted);font-size:15px;margin:4px 0 6px}
+.back-btn{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:var(--card);border:1px solid var(--border-soft);flex:none}
+.back-btn .icon{transform:scaleX(-1)}
+.offline-banner{display:none;background:rgba(227,107,123,.12);border:1px solid rgba(227,107,123,.35);color:#F3B7C0;
+  border-radius:14px;padding:11px 16px;font-size:14px;margin-top:14px;text-align:center}
+.offline-banner.show{display:block}
+
+/* ---------- cards ---------- */
+.card{background:var(--card);border:1px solid var(--border-soft);border-radius:var(--radius);padding:22px;margin-top:18px}
+.card h2{font-size:19px;font-weight:800}
+.card-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px}
+.card-head .link-btn{padding:4px}
+.balance-card{
+  position:relative;overflow:hidden;border-radius:28px;margin-top:18px;padding:24px;
+  background:linear-gradient(150deg,#1C1C1C 0%,#101010 60%,#0A0A0A 100%);
+  border:1px solid rgba(255,255,255,.09);box-shadow:0 22px 48px rgba(0,0,0,.55);
+  display:flex;gap:14px;align-items:stretch;
+}
+.balance-card::after{content:"";position:absolute;width:260px;height:260px;border-radius:50%;
+  background:radial-gradient(circle,rgba(255,184,0,.22),transparent 65%);top:-140px;inset-inline-start:-60px;pointer-events:none}
+.balance-main{flex:1;min-width:0;position:relative;z-index:1;display:flex;flex-direction:column}
+.balance-label{color:var(--muted);font-size:14.5px;display:flex;align-items:center;gap:6px}
+.balance-value{font-size:32px;font-weight:800;margin:6px 0 4px;line-height:1.3;white-space:nowrap}
+.balance-change{color:var(--muted);font-size:13.5px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.change-pill{display:inline-flex;align-items:center;gap:4px;background:rgba(73,201,139,.16);color:#49C98B;
+  border:1px solid rgba(73,201,139,.35);border-radius:99px;padding:2px 10px;font-size:12.5px;font-weight:700}
+.change-pill.unavailable{background:rgba(255,255,255,.07);color:var(--muted);border-color:rgba(255,255,255,.14)}
+.balance-actions{display:flex;gap:10px;margin-top:auto;padding-top:18px}
+.balance-actions .btn{width:auto;min-height:44px;padding:9px 20px;font-size:15px;border-radius:99px}
+.btn-light{background:#FFFFFF;color:#111;font-weight:700}
+.btn-outline-light{background:transparent;border:1px solid rgba(255,255,255,.35);color:#fff}
+.coin-side{width:128px;flex:none;position:relative;z-index:1;display:flex;flex-direction:column;justify-content:center}
+.coin-side .mini-card{display:flex;align-items:center;gap:7px;border-radius:14px;padding:9px 11px;
+  border:1px solid rgba(255,255,255,.16);box-shadow:0 12px 26px rgba(0,0,0,.45);font-size:12.5px;font-weight:700;color:#fff}
+.coin-side .mini-card + .mini-card{margin-top:-8px}
+.coin-side .mini-card:nth-child(1){background:linear-gradient(135deg,#3A3A3A,#222);transform:rotate(-3deg);margin-inline-start:16px}
+.coin-side .mini-card:nth-child(2){background:linear-gradient(135deg,#8A6D1F,#5C4A12);transform:rotate(1.5deg);margin-inline-start:8px}
+.coin-side .mini-card:nth-child(3){background:linear-gradient(135deg,var(--violet),var(--blue-violet));color:#111;transform:rotate(-1.5deg)}
+.coin-side .mini-coin{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;flex:none;
+  background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.3);font-size:11px;font-weight:800}
+@media(max-width:400px){.coin-side{width:104px}.balance-value{font-size:26px}.balance-card{padding:20px 18px}}
+
+/* ---------- home v8 (reference layout, approved 2026-12-20) ---------- */
+.home-top{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:max(28px,calc(env(safe-area-inset-top,0px) + 9px)) 0 6px}
+.home-top .wallet-picker{margin-top:0;padding:10px 18px;font-size:15px}
+.home-top-icons{display:flex;align-items:center;gap:10px}
+.home-top .avatar{border:2px solid rgba(255,184,0,.65);background:#101010;color:#fff;font-weight:800}
+.home-big-title{font-size:34px;font-weight:800;margin:26px 0 6px;line-height:1.25}
+.home-wallet-line{color:var(--muted);font-size:14.5px;display:flex;align-items:center;gap:7px}
+.home-balance{position:relative;overflow:hidden;border-radius:28px;margin-top:20px;padding:24px;min-height:230px;
+  background:linear-gradient(150deg,#1C1C1C 0%,#101010 60%,#0A0A0A 100%);
+  border:1px solid rgba(255,255,255,.14);box-shadow:0 22px 48px rgba(0,0,0,.55)}
+.home-balance::after{content:"";position:absolute;width:280px;height:280px;border-radius:50%;
+  background:radial-gradient(circle,rgba(255,184,0,.20),transparent 65%);top:-150px;inset-inline-start:-40px;pointer-events:none}
+.home-balance-main{position:relative;z-index:2;text-align:start}
+.home-balance .balance-value{font-size:30px}
+.home-balance .balance-actions{margin-top:46px}
+.glass-stack{position:absolute;z-index:1;left:0;bottom:26px;width:56%;direction:ltr}
+.glass-card{display:flex;align-items:center;gap:8px;border-radius:16px;padding:11px 14px;
+  border:1px solid rgba(255,255,255,.35);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+  box-shadow:0 14px 30px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.35);
+  font-size:15px;font-weight:700;color:#fff;white-space:nowrap}
+.glass-card + .glass-card{margin-top:-14px}
+.glass-card.sol{width:72%;background:linear-gradient(135deg,rgba(90,90,90,.55),rgba(40,40,40,.45))}
+.glass-card.btc{width:86%;background:linear-gradient(135deg,rgba(168,124,32,.60),rgba(92,74,18,.50))}
+.glass-card.eth{width:100%;background:linear-gradient(135deg,rgba(255,184,0,.75),rgba(214,144,0,.60));color:#161006}
+.home-quick{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:22px}
+.home-quick .quick{background:var(--card);border:1px solid var(--border-soft);border-radius:24px;
+  padding:18px 4px 14px;gap:10px;font-size:15px}
+.home-quick .quick .q-ico{width:auto;height:auto;border-radius:0;background:none;border:none}
+.home-quick .quick.primary{background:linear-gradient(150deg,var(--violet),var(--blue-violet));color:#161006;border-color:transparent;
+  box-shadow:0 16px 34px rgba(255,184,0,.35)}
+.home-quick .quick.primary .q-ico{background:none;color:#161006;box-shadow:none}
+.home-quick-note{text-align:center;color:var(--muted);font-size:13.5px;margin-top:12px}
+
+.coins-card{background:var(--card);border:1px solid var(--border-soft);border-radius:22px;padding:4px 16px;margin-top:12px}
+.coin-row,.mkt-row{direction:ltr;display:flex;align-items:center;gap:10px;padding:14px 0;border-bottom:1px solid var(--border-soft)}
+.coin-row:last-child,.mkt-row:last-child{border-bottom:none}
+.coin-row .c-ico,.mkt-row .m-sym{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;flex:none}
+.mkt-row .m-sym{background:rgba(255,184,0,.12);border:1px solid rgba(255,184,0,.3);font-weight:800;font-size:10.5px;color:var(--violet-light)}
+.coin-row .c-id,.mkt-row .m-id{flex:none;min-width:74px}
+.coin-row .c-name,.mkt-row .m-name{font-weight:700;font-size:15px;white-space:nowrap}
+.coin-row .c-sym,.mkt-row .m-pair{color:var(--muted);font-size:12px}
+.coin-row .c-spark,.mkt-row .m-spark{flex:1;min-width:56px;height:46px;display:block}
+.coin-row .c-spark svg,.mkt-row .m-spark svg{width:100%;height:100%;display:block;overflow:visible}
+.coin-row .c-price,.mkt-row .m-price{flex:none;min-width:96px;text-align:right}
+.coin-row .c-price b,.mkt-row .m-price b{display:block;font-size:15px;white-space:nowrap}
+.coin-row .c-price small{font-size:12px}
+.mkt-up{color:#3ED598;font-size:12px;font-weight:700}.mkt-down{color:#F26D7D;font-size:12px;font-weight:700}
+@media(max-width:400px){.coin-row .c-id,.mkt-row .m-id{min-width:64px}.coin-row .c-price,.mkt-row .m-price{min-width:86px}
+  .coin-row .c-name,.mkt-row .m-name{font-size:13.5px}.coin-row .c-price b,.mkt-row .m-price b{font-size:13.5px}}
+
+.stash-title{font-size:26px;font-weight:800;margin:34px 0 8px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media(max-width:400px){.home-big-title{font-size:29px}.glass-stack{width:54%}.home-balance .balance-value{font-size:25px}
+  .home-top .wallet-picker{padding:9px 13px;font-size:14px}}
+
+.quick-actions{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:20px}
+.quick{display:flex;flex-direction:column;align-items:center;gap:9px;font-size:14.5px;font-weight:600;padding:6px 2px;border-radius:18px}
+.quick .q-ico{width:62px;height:62px;border-radius:50%;display:grid;place-items:center;background:var(--card);
+  border:1px solid var(--border-soft);color:var(--text);transition:.2s}
+.quick.primary .q-ico{background:linear-gradient(135deg,var(--violet),var(--blue-violet));color:#111;box-shadow:0 12px 26px rgba(255,184,0,.4)}
+.quick[aria-disabled="true"]{color:var(--muted)}
+.quick[aria-disabled="true"] .q-ico{opacity:.55}
+.quick:active .q-ico{transform:scale(.94)}
+.chips{display:flex;gap:9px;flex-wrap:wrap;margin:14px 0 4px}
+.chip{padding:9px 18px;border-radius:99px;background:var(--card2);border:1px solid var(--border-soft);
+  font-size:14.5px;font-weight:600;color:var(--muted);min-height:42px;transition:.2s}
+.chip.active{background:linear-gradient(135deg,var(--violet),var(--blue-violet));color:#111;border-color:transparent}
+.empty{text-align:center;padding:30px 16px;color:var(--muted)}
+.empty .icon{width:44px;height:44px;color:var(--violet-light);opacity:.75;margin-bottom:10px}
+.empty b{display:block;color:var(--text);font-size:16.5px;margin-bottom:5px}
+.empty p{font-size:14.5px;max-width:360px;margin:0 auto}
+.empty .btn{margin:18px auto 0}
+.chart-empty{height:150px;border:1.5px dashed rgba(255,184,0,.3);border-radius:18px;display:grid;place-items:center;
+  color:var(--muted);font-size:14.5px;text-align:center;padding:16px;margin-top:14px;background:rgba(255,184,0,.05)}
+.notice{display:flex;gap:11px;align-items:flex-start;border-radius:16px;padding:14px 16px;font-size:14.5px;margin-top:16px;text-align:start}
+.notice .icon{margin-top:2px}
+.notice-violet{background:rgba(255,184,0,.12);border:1px solid var(--border);color:#FFF3D6}
+.notice-warn{background:rgba(232,163,61,.1);border:1px solid rgba(232,163,61,.3);color:#F2D3A0}
+.notice-red{background:rgba(227,107,123,.1);border:1px solid rgba(227,107,123,.3);color:#F3B7C0}
+.kv{display:flex;justify-content:space-between;gap:16px;padding:13px 0;border-bottom:1px solid var(--border-soft);font-size:15.5px}
+.kv:last-child{border-bottom:none}
+.kv span{color:var(--muted)}
+.kv b{font-weight:700;text-align:end;word-break:break-all}
+.menu-list{margin-top:18px;background:var(--card);border:1px solid var(--border-soft);border-radius:var(--radius);overflow:hidden}
+.menu-item{display:flex;align-items:center;gap:14px;width:100%;padding:17px 20px;text-align:start;font-size:16px;
+  border-bottom:1px solid var(--border-soft);transition:.15s;min-height:62px}
+.menu-item:last-child{border-bottom:none}
+.menu-item:hover{background:var(--card2)}
+.menu-item .icon{color:var(--violet-light)}
+.menu-item .grow{flex:1}
+.menu-item small{display:block;color:var(--muted);font-size:13px}
+.menu-item .chev{color:var(--muted);transform:scaleX(-1)}
+.menu-item[disabled]{opacity:.55;cursor:not-allowed}
+.switch{position:relative;width:54px;height:32px;flex:none}
+.switch input{opacity:0;width:100%;height:100%;position:absolute;inset:0;cursor:pointer;margin:0}
+.switch i{position:absolute;inset:0;border-radius:99px;background:var(--card2);border:1px solid var(--border-soft);transition:.2s;pointer-events:none}
+.switch i::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:24px;height:24px;border-radius:50%;background:#8A8A8A;transition:.2s}
+.switch input:checked + i{background:var(--violet)}
+.switch input:checked + i::after{transform:translateX(-22px);background:#fff}
+.switch input:focus-visible + i{outline:2px solid var(--violet-light);outline-offset:2px}
+.search-wrap{position:relative;margin-top:16px}
+.search-wrap .icon{position:absolute;inset-inline-start:16px;top:50%;transform:translateY(-50%);color:var(--muted)}
+.search-wrap .input{padding-inline-start:50px;border-radius:99px}
+.filter-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+.qr-placeholder{width:190px;height:190px;margin:20px auto;border:2px dashed rgba(255,184,0,.4);border-radius:24px;
+  display:grid;place-items:center;color:var(--muted);text-align:center;padding:18px;font-size:14.5px;background:rgba(255,184,0,.05)}
+.qr-placeholder .icon{width:46px;height:46px;color:var(--violet-light);margin:0 auto 8px}
+.status-pill{display:inline-flex;align-items:center;gap:7px;padding:6px 15px;border-radius:99px;font-size:13.5px;font-weight:700;
+  background:rgba(232,163,61,.13);color:#F2C57C;border:1px solid rgba(232,163,61,.35)}
+.steps{margin-top:8px}
+.step{display:flex;gap:14px;padding:14px 0;border-bottom:1px solid var(--border-soft)}
+.step:last-child{border-bottom:none}
+.step-num{width:36px;height:36px;border-radius:50%;flex:none;display:grid;place-items:center;font-weight:800;
+  background:var(--card2);border:1px solid var(--border);color:var(--violet-light)}
+.step small{display:block;color:var(--muted);font-size:13.5px}
+.faq-item{border-bottom:1px solid var(--border-soft)}
+.faq-item:last-child{border-bottom:none}
+.faq-q{display:flex;align-items:center;gap:12px;width:100%;text-align:start;padding:17px 4px;font-size:16px;font-weight:600;min-height:58px}
+.faq-q .icon{margin-inline-start:auto;color:var(--muted);transition:.25s}
+.faq-item.open .faq-q .icon{transform:rotate(180deg)}
+.faq-a{display:none;color:var(--muted);font-size:15px;padding:0 4px 18px}
+.faq-item.open .faq-a{display:block}
+.legal-body{color:var(--muted);font-size:15.5px}
+.legal-body p{margin-bottom:14px}
+
+/* ---------- bottom nav ---------- */
+#bottomNav{
+  position:fixed;bottom:0;inset-inline:0;z-index:50;
+  padding:10px 14px calc(10px + env(safe-area-inset-bottom));
+  background:rgba(12,10,17,.88);backdrop-filter:blur(16px);
+  border-top:1px solid var(--border-soft);
+}
+#bottomNav .bar{max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(5,1fr);align-items:end}
+.nav-item{display:flex;flex-direction:column;align-items:center;gap:4px;color:var(--muted);font-size:12.5px;font-weight:600;
+  padding:7px 2px;border-radius:14px;min-height:56px;justify-content:center}
+.nav-item.active{color:#fff}
+.nav-item.active .icon{color:var(--violet-light)}
+.nav-center{justify-self:center;width:64px;height:64px;border-radius:50%;margin-top:-30px;
+  background:linear-gradient(135deg,var(--violet),var(--blue-violet));color:#fff;display:grid;place-items:center;
+  box-shadow:0 14px 32px rgba(255,184,0,.55);border:4px solid var(--bg)}
+.nav-center .icon{width:28px;height:28px}
+.nav-item.active .nav-center .icon{color:#fff}
+.nav-item.active .nav-center{box-shadow:0 14px 32px rgba(255,184,0,.55),0 0 0 3px rgba(255,184,0,.55)}
+.nav-center:active{transform:scale(.94)}
+
+/* ---------- sheet / toast ---------- */
+.sheet-backdrop{position:fixed;inset:0;background:rgba(4,3,7,.72);z-index:80;display:none;align-items:flex-end;justify-content:center}
+.sheet-backdrop.show{display:flex}
+.sheet{background:var(--surface);border:1px solid var(--border-soft);border-bottom:none;width:100%;max-width:560px;
+  border-radius:28px 28px 0 0;padding:16px 22px calc(24px + env(safe-area-inset-bottom));animation:slideUp .28s ease}
+@keyframes slideUp{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+.sheet .grab{width:46px;height:5px;border-radius:99px;background:var(--card2);margin:2px auto 18px}
+.sheet h2{font-size:20px;font-weight:800;margin-bottom:6px}
+.sheet .sub{color:var(--muted);font-size:14.5px;margin-bottom:16px}
+#toast{position:fixed;bottom:calc(104px + env(safe-area-inset-bottom));inset-inline:18px;z-index:90;
+  max-width:520px;margin:0 auto;background:#2A2A2A;border:1px solid var(--border);color:var(--text);
+  border-radius:16px;padding:15px 18px;font-size:15px;text-align:center;box-shadow:0 18px 44px rgba(0,0,0,.55);
+  opacity:0;pointer-events:none;transform:translateY(12px);transition:.28s}
+#toast.show{opacity:1;transform:none}
+.skeleton{border-radius:18px;background:linear-gradient(100deg,var(--card) 40%,var(--card2) 50%,var(--card) 60%);
+  background-size:200% 100%;animation:shimmer 1.4s infinite;height:110px;margin-top:18px}
+@keyframes shimmer{to{background-position:-200% 0}}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.001s!important;transition-duration:.001s!important;scroll-behavior:auto!important}
+}
+
+.code-row{display:flex;gap:10px;align-items:stretch}
+.code-row .code-input{flex:1;min-width:0;text-align:center;letter-spacing:8px;font-size:19px;font-weight:700}
+#sendCodeBtn{flex:0 0 auto;min-height:52px;padding:10px 20px;border:none;border-radius:14px;background:#FFB800;color:#000;font-family:inherit;font-size:14.5px;font-weight:800;cursor:pointer;white-space:nowrap;transition:opacity .15s}
+#sendCodeBtn:disabled{background:var(--card2);color:var(--muted);cursor:default}
+#codeTimer{color:var(--muted);font-size:13px;margin-top:8px}
+
+/* ---------- splash (approved model: black, logo, Madar, 3 yellow dots, no glow) ---------- */
+#madar-splash{position:fixed;inset:0;z-index:999;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;transition:opacity .35s ease}
+#madar-splash.hide{opacity:0;pointer-events:none}
+#madar-splash .sp-logo{width:132px;height:132px;border-radius:30px}
+#madar-splash .sp-name{color:#fff;font-size:34px;font-weight:700;letter-spacing:.5px;line-height:1.2}
+#madar-splash .sp-dots{display:flex;gap:9px;margin-top:-2px;padding:8px 4px;direction:ltr;position:relative;z-index:2;overflow:visible}
+#madar-splash .sp-dots i{width:9px;height:9px;border-radius:50%;background:#FFB800;animation:spBounce 1.1s infinite}
+#madar-splash .sp-dots i:nth-child(2){animation-delay:.18s}
+#madar-splash .sp-dots i:nth-child(3){animation-delay:.36s}
+@keyframes spBounce{0%,100%{opacity:.25;transform:translateY(0)}50%{opacity:1;transform:translateY(-5px)}}
+@media (prefers-reduced-motion:reduce){#madar-splash .sp-dots i{animation:none;opacity:.8}}
+</style>
+</head>
+<body>
+<div id="madar-splash" role="status" aria-label="Madar"><img class="sp-logo" src="data:image/webp;base64,UklGRgYLAABXRUJQVlA4IPoKAABQRgCdASoAAQABPj0ejUSiIaEQ+Zz0IAPEtLdwulCNiJ1Wzqv4q8gZoF3O/bDcEKA/qX27bwB/efyZ7QHmA/Uv9lfYA/mfWAf2b+19YB6AH6iemZ7Dn7IftV7JOqr+Zf6h2pf2r8dOwv8h+zmcW+1X23+xft7/XuXPgBfiX80/w/5JflrzEWh/sz6h3eL/WcYHzD+4B/MP6r/t+N9+x+oB/Pv6X/qP8B7rH8v/2/8R5wfzn+9/9n/H/5L5Bv5X/X/9f/ef3s/yfzYeyH9yPZF/Xr/6jKVSeONMO5WxvoulQJSeONMO5WxvoulQJSeONMO5WxvoulQJSeNWAGXRFXhPeWk+hKDP0HuzbXoQA+aI2qZ7GVWxDxLdWsmGjskErhu5AO8LXnWf+I8Haf179QfA7hskfGP8hBwu2lbUrOLj36httwyeFzg/zAhk/6lvNOoKzxiGbN3pviWppmC1K50iJJmtuA3ZnGZFb8ejJAcfEL21HAF2pNz50LdGa06Pk4hVaZ5FbfHFu+vqTu9qRjqxbQjrgW73f2yClHtimDQ69t2rxyreH6s9HiwXMe6o+IM6BUWn9+o6YdlNSmDVTZBgoq3WJYmvsvU/KFnadf3LxId/oOHYsrQrtqOnIycC3kt0hsrgJ+GUiCCJov7/O0MuwhnSGDprHdK5enymivwww1Q4nEhp/CORzLueqf31Eg04Dy0XWY2OtQmEnjjTDwGAc93SoEpPHGmHcrY30XSoEpPHGmHcrY30XSggAP7/1QcAAAPlmybmt0GM/4nr1/KYwMcnm493INEQaag8V8nhmlMQBDg5WQH0r0IWqrzmGeh/lQS/F6GQV8vy7WMWEVxVqf9LYgrVqno9x2A3BpjC8jVLqrf0FXN5tC77mJwB/RwZhNFIImdPAXarm1KIvdAyhASTF8uy+MBrAwT/4pfftiTXyA5orHbWtkKDYHcYF84kyt87JwW67nT0cgBQHC1Sa9Yj+OwmFBHRUA9SJ8uffJ7gsGBIq5kenmKpQtroQFmpnJhbXbhtJrpQt70dMTf6tZIZ01VJtfypMAHLpofcHamRs/s0h/PgrO3vnt1PDkpQ6O//RqYbDk64kGYIhMsVGFMPsCF/jnBcg34AyQR96S86/wrt/llqi4df24M+jKv5PqC9YfOcRwPL6NkR6K4v8yPeFtu9D23qhXpP2p5mOcOnSCO5RbYiACZKLz/+Yy9Q1nu01/psxP8gI9jnoUkA2l1PQtWHrRryl4/J499WB8uVATBPY/zIYSmRmv0TXeTPB/JkaIIg7MSifnHTSYqDJLi5zvsfq/L9Y5bpEec+nnob/XvFArCSM7gCQT6AYq38npnJJbp1AD8lx8EEyZACsndxK3obiIvL5+UDyvMPygeRxPIa9R0th71GkqdtqmvwdRaYQ2JTqb6Mc69XTxfkR6N1PwWn1YmpkNPsglKv+khoAhQLgKOCg9UENUHBPiPKJBWgMJ4rAoZp9fIfP+xjXJA/6xdCyYufgi/HbDGjVuP8guRViGayAYcuN+n2pb5zGYyUzyaqAoWjaLl8pBEYrJfeAwSZXcCQl7V/+Rq/+Mta6umI1GcNPdVRVkqMJ4eCZyPnyGPPpI+Yfya9ASjpCtg8VpvPzrEl4PsSG92Rzp5WXdR9PgKZUtBaort+a+9RTm8g4S3XSJMyeOHXo7bCIeDYG5SNdigoM8pbjTvD5C9paLiTTXKcmoiuRXMcDoK0zHca0+/kfmF7V9x9y7AHrnDUXTGGs1dXxlkOvsRwPncE7TAjOXZ/5JG//ujQOLn/5IBn4y1marzEOUI0E/auzSmtHX0Z5gK/06VYGKzh/AdMSMKF/vFltmQrFR8FIZVZKTnrGQiGJxk7bbz+9UN5MyYT60ekdeShRoIgYNjv4yUIlxjqxozj/nv+EMVvR8n3sRtyBuVDhFyW7+O0FscYUNotePU83249yf3oaAwK1jbK5+YV/df47fLQ/f2UQSm+Q3TEFsdfPBg9rB0VzCjzwtq9YnVj5MmuqGvg4UHIkZFLlECqjIIE5YmRpIROZ9EQZZE/woPX0oDlPUy8CcX/SBSqt3uzM5Ig4O7adKpL8ndePLz0UACEeTvlWDmJakNZfwRTDO/f37bjnkrL/1VMTAFCLaRqixV49s6JzKXXSlafzmrgPfpk8ep8L89BCgUo3URmmBd2vxWalamdskJCRiqwNDuGphLXo/jVQYtRMUjz5NN8NUbTZgww/rfrj4TvkepQ5P/f1wsSofIoF/Z67dSudZP/c0gIlvj9ZnLbnPVthft5czjJXBTckOSezsiY8wBDgTSga3jZSLz5rb06qQIawBoSYuY0M+7tKs5I164Fq5OlkiIF27L4nQSi/yMJ/icDdf/nllzGj3UcqPLYJOyU2F/5IBEMFWgt22n5AwRECEOA6GXCS1laeMmBJcTSOR3m9o+BTTUUJF/EoDZtnuZ9UcEf42biRxw+cPIE75DvKg0PTS2V27Gd1+2jTBLezGmUPYOsdovhiDXx2LS6WDZvIlrPYUvaDSp3/xFau2iXnxIoWYcMk+FkvsMt/2PACrmAtzgCrPuqZXNy8wXxdhyUn8V9Cdf31+VXnnnS4HiO6l3srhsUFqwUiekMyfdbMhCl1ej0lkwBZdVkK3nqEnVdMX/fYTXcohvuOfCFyN8kpMwgfXFK4kUmcpoeo+6EtfxbyZJ8IZYJuEElT1Qljb/D1KpIAYPmbpQAVZVlAavj9pMvCdcHrNWYcqhJBL+hrv4YPDzqwrP0wBWr/yUIhG1TAzYfQM5er3NFnaMFvO0iAOCOa8/O+PcB1ykwTId86vWnB8FdltY59R7PaMgkKLACPkJSo0dxrHdRvSkHxEAG5kIUkQMIwc8sGhKURpjio+YWWU2k4ehyNl4md2X/EuoPrbjhW4OmqvAadyf/+IMTd7EoPtg0/A+enMLeju6KXeXVt8j5MdPdkfvhZie2GM3nhyc/alB3Y0goA5EE5L4/4vnP3kerKTu83fClhovs2yoiWMw42Lgdmi0s692IYgCjv+ylYBK2PgFEFCL2yRLdyPJeNCMP2X75cYFrN1Oi2DAYnuHDgph17cSD99639sQ4UQ7JE9feBRi8xHw/LysTUnCX1VWqdehO6o+SCPVZRNIKTg4IRwP1lL1kDLNyf1n/oc0U5tgPXr9kmoJHziTBAQ319nljQFpH8cqd6hv3Dnrnx4YudqbA/BrOhijnA03sOSUL9VG50p8YGmHq4JragBjYvofdWI5bLX96KQayj5T2gceWRuZf6CP0xHKvsba4GXtK5DTS+DpSBMOUkoo8nFv2Po0B5+SUy/D+a637+Yc+d14P26oDF5qahw0jA5iAVPGjsTw58+xiRvB3aX44DiUPMj3yhx+fZrlIM1+tJ5pFTEXJmxWOOAbbZ+YDoCBfiDR44oN6ikDwlEpmgjI7gTJdK4dWi6RTq0Y6PBjbMVfrhd9vmeqZiYWjOMNNZurv4J/+sLHa/ITTt1oRbZRq0uL/dfZEWEAs2RrNpR+Ii6PJ79OV+xZkfywXJpoo+vZLLTtTeOqyC3ZQTThAM0aiQsXKNVb19P3way5yR4fwX//2dHNJa1jk2loDnj5rZrwBgVleX6lB1UVpYk69Sn1nQExLBGDFTrgLp5sxXrhzSSl31JR26gFpyODvjT55fOFHyTq/i+XbUw+3THV6Dxp0NeqtofIhfCjz+gUiOa+D6fXKVYU7C+JCAFWCSkdNVK/atRcMAAAAAA==" alt=""><div class="sp-name ltr">Madar</div><div class="sp-dots" aria-hidden="true"><i></i><i></i><i></i></div></div>
+<script>if(/MadarApp\//.test(navigator.userAgent)){var _sp=document.getElementById('madar-splash');if(_sp)_sp.style.display='none';}</script>
+
+<!-- SVG icon sprite -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></symbol>
+    <symbol id="i-invest" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><ellipse cx="12" cy="12" rx="10" ry="4.4" transform="rotate(-24 12 12)"/></symbol>
+    <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h13a1 1 0 0 1 1 1v2"/><path d="M3 7v11a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1H6a3 3 0 0 1-3-3z"/><circle cx="16.5" cy="14.5" r="1.1" fill="currentColor"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 5-5.5 8-5.5s6.5 1.5 8 5.5"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 1 1 12 0v5l1.5 3h-15z"/><path d="M10 21a2.2 2.2 0 0 0 4 0"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M4 4l16 16"/><path d="M9.9 6.2A9.6 9.6 0 0 1 12 6c6 0 9.5 6 9.5 6a17 17 0 0 1-3.3 3.7M6.6 8A16.6 16.6 0 0 0 2.5 12S6 18 12 18c1.2 0 2.3-.2 3.3-.6"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="M12 19V6M6 11l6-6 6 6"/></symbol>
+    <symbol id="i-receive" viewBox="0 0 24 24"><path d="M12 5v13M6 13l6 6 6-6"/></symbol>
+    <symbol id="i-swap" viewBox="0 0 24 24"><path d="M7 4v13M4 7l3-3 3 3M17 20V7M14 17l3 3 3-3"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+    <symbol id="i-chev-down" viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.6-7 9-4-1.4-7-4.5-7-9V6z"/><path d="M9 12l2.2 2.2L15.5 10"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r="1" fill="currentColor"/><circle cx="4" cy="12" r="1" fill="currentColor"/><circle cx="4" cy="18" r="1" fill="currentColor"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.7 2.6 4 5.7 4 9s-1.3 6.4-4 9c-2.7-2.6-4-5.7-4-9s1.3-6.4 4-9z"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5A2.6 2.6 0 1 1 12 12.4V14"/><circle cx="12" cy="17.4" r=".6" fill="currentColor"/></symbol>
+    <symbol id="i-doc" viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/></symbol>
+    <symbol id="i-logout" viewBox="0 0 24 24"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h11"/></symbol>
+    <symbol id="i-qr" viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20v.01M20 20v.01"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 4l2.3 4.9 5.2.7-3.8 3.6 1 5.2L12 15.9l-4.7 2.5 1-5.2L4.5 9.6l5.2-.7z"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="8" r=".6" fill="currentColor"/></symbol>
+    <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 4L2.8 20h18.4z"/><path d="M12 10v4.5"/><circle cx="12" cy="17.4" r=".6" fill="currentColor"/></symbol>
+    <symbol id="i-device" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 18h2"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 3v4h-4"/></symbol>
+    <symbol id="i-coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><ellipse cx="12" cy="12" rx="8.5" ry="3.6" transform="rotate(-24 12 12)"/></symbol>
+  </defs>
+</svg>
+
+<aside class="sidebar" id="sidebar" aria-label="التنقل الرئيسي">
+  <div class="brand">
+    <img class="logo-mark" src="data:image/webp;base64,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" alt="Madar" style="border-radius:12px;object-fit:cover">
+    <div><div class="brand-name ltr">Madar</div></div>
+  </div>
+  <button class="side-link" data-nav="home"><svg class="icon"><use href="#i-home"/></svg>الرئيسية</button>
+  <button class="side-link" data-nav="markets"><svg class="icon"><use href="#i-chart"/></svg>الأسواق</button>
+  <button class="side-link" data-nav="investments"><svg class="icon"><use href="#i-invest"/></svg>الاستثمارات</button>
+  <button class="side-link" data-nav="wallet"><svg class="icon"><use href="#i-wallet"/></svg>المحفظة</button>
+  <button class="side-link" data-nav="account"><svg class="icon"><use href="#i-user"/></svg>الحساب</button>
+  <div class="side-note">الخدمات المالية غير مربوطة بعد. لا أرصدة ولا أسعار ولا عمليات وهمية في هذه الواجهة.</div>
+</aside>
+
+<main id="app" class="no-nav">
+<div class="offline-banner" id="offlineBanner" role="alert">لا يوجد اتصال بالإنترنت حاليًا. تحقق من اتصالك ثم أعد المحاولة.</div>
+
+<!-- ============ WELCOME ============ -->
+<section class="screen active" id="screen-welcome" aria-label="Madar">
+  <div class="welcome">
+    <a class="dl-icon" id="downloadAppBtn" href="https://cdn.jsdelivr.net/gh/compsaan/MadarInvest@android-app/downloads/Madar-v1.0.9.apk" data-fallback="https://github.com/compsaan/MadarInvest/releases/download/v1.0.9/Madar-v1.0.9.apk" download aria-label="تنزيل تطبيق أندرويد"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m6.5 10.5 5.5 5.5 5.5-5.5"/><path d="M4 20h16"/></svg></a>
+    <div class="brand">
+      <img class="logo-mark" src="data:image/webp;base64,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" alt="Madar" style="border-radius:12px;object-fit:cover">
+      <div style="text-align:start"><div class="brand-name ltr">Madar</div></div>
+    </div>
+
+    <div class="coin-stack" aria-hidden="true">
+      <div class="stack-card stack-1"><div class="row"><svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><defs><linearGradient id="solG" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#9945FF"/><stop offset=".5" stop-color="#8752F3"/><stop offset="1" stop-color="#14F195"/></linearGradient></defs><path d="M8 7 L11 4 H27 L24 7 Z" fill="url(#solG)"/><path d="M8 17.5 L11 14.5 H27 L24 17.5 Z" fill="url(#solG)"/><path d="M8 28 L11 25 H27 L24 28 Z" fill="url(#solG)"/></svg><b class="ltr">Solana</b></div></div>
+      <div class="stack-card stack-2"><div class="row"><svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><circle cx="16" cy="16" r="16" fill="#F7931A"/><text x="16" y="22.5" text-anchor="middle" font-size="17" font-weight="800" fill="#fff" font-family="Arial">₿</text></svg><b class="ltr">Bitcoin</b></div></div>
+      <div class="stack-card stack-3"><div class="row"><svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><circle cx="16" cy="16" r="16" fill="#627EEA"/><path d="M16 5 L23 16.5 L16 20.5 L9 16.5 Z" fill="#fff" opacity=".95"/><path d="M16 22 L23 18.2 L16 27 L9 18.2 Z" fill="#fff" opacity=".75"/></svg><b class="ltr">Ethereum</b></div><small>محفظتك الرقمية في مكان واحد</small></div>
+    </div>
+
+    <button class="btn btn-primary" data-nav="register">إنشاء حساب</button>
+    <button class="btn btn-ghost" data-nav="login">تسجيل الدخول</button>
+
+    <div class="features">
+      <div class="feature"><span class="f-ico"><svg class="icon"><use href="#i-wallet"/></svg></span>محفظة واحدة</div>
+      <div class="feature"><span class="f-ico"><svg class="icon"><use href="#i-chart"/></svg></span>متابعة الأسواق</div>
+      <div class="feature"><span class="f-ico"><svg class="icon"><use href="#i-list"/></svg></span>سجل واضح</div>
+    </div>
+
+  </div>
+</section>
+
+<!-- ============ REGISTER ============ -->
+<section class="screen" id="screen-register" aria-labelledby="registerTitle">
+  <div class="auth-head">
+    <div class="brand"><img class="logo-mark" src="data:image/webp;base64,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" alt="Madar" style="border-radius:12px;object-fit:cover"><div style="text-align:start"><div class="brand-name ltr">Madar</div></div></div>
+    <h1 id="registerTitle" tabindex="-1">إنشاء حساب</h1>
+    <p>ابدأ رحلتك الاستثمارية مع <span class="ltr">Madar</span></p>
+  </div>
+  <form class="form-card" id="registerForm" novalidate>
+    <div class="form-msg" id="registerMsg" role="alert"></div>
+    <div class="field" data-field="full_name">
+      <label for="regName">الاسم الكامل</label>
+      <input class="input" id="regName" name="full_name" type="text" autocomplete="name">
+      <p class="field-error">أدخل الاسم الكامل (حرفان على الأقل)</p>
+    </div>
+    <div class="field" data-field="email">
+      <label for="regEmail">البريد الإلكتروني</label>
+      <input class="input ltr" id="regEmail" name="email" type="email" autocomplete="email" style="text-align:end">
+      <p class="field-error">أدخل بريدًا إلكترونيًا صحيحًا</p>
+    </div>
+    <div class="field" data-field="code">
+      <label for="regCode">رمز تأكيد البريد</label>
+      <div class="code-row">
+        <input class="input code-input ltr" id="regCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••">
+        <button type="button" id="sendCodeBtn">إرسال الرمز</button>
+      </div>
+      <p class="field-error">أدخل الرمز المكوّن من 6 أرقام</p>
+      <p id="codeTimer" style="display:none"></p>
+    </div>
+    <div class="field" data-field="password">
+      <label for="regPassword">كلمة المرور</label>
+      <div class="input-wrap has-eye">
+        <input class="input" id="regPassword" name="password" type="password" autocomplete="new-password" placeholder="8 أحرف على الأقل">
+        <button type="button" class="eye-btn" data-eye="regPassword" aria-label="إظهار أو إخفاء كلمة المرور"><svg class="icon"><use href="#i-eye"/></svg></button>
+      </div>
+      <div class="strength" aria-hidden="true"><div class="strength-bar" id="strengthBar"></div></div>
+      <p class="strength-label" id="strengthLabel">قوة كلمة المرور: —</p>
+      <p class="field-error">كلمة المرور يجب أن تكون 8 أحرف على الأقل</p>
+    </div>
+    <div class="field" data-field="confirm">
+      <label for="regConfirm">تأكيد كلمة المرور</label>
+      <div class="input-wrap has-eye">
+        <input class="input" id="regConfirm" name="confirm" type="password" autocomplete="new-password" placeholder="أعد كتابة كلمة المرور">
+        <button type="button" class="eye-btn" data-eye="regConfirm" aria-label="إظهار أو إخفاء تأكيد كلمة المرور"><svg class="icon"><use href="#i-eye"/></svg></button>
+      </div>
+      <p class="field-error">كلمتا المرور غير متطابقتين</p>
+    </div>
+    <div class="check-row">
+      <input type="checkbox" id="regTerms">
+      <span><label for="regTerms" style="display:inline;font-weight:400;margin:0">أوافق على</label> <button type="button" class="link-btn" data-legal="terms" style="padding:0;font-size:12.5px">شروط الاستخدام</button> و<button type="button" class="link-btn" data-legal="privacy" style="padding:0;font-size:12.5px">سياسة الخصوصية</button></span>
+    </div>
+    <button class="btn btn-primary" type="submit" id="registerSubmit">إنشاء حساب</button>
+  </form>
+  <p class="auth-switch">لديك حساب بالفعل؟ <button class="link-btn" data-nav="login">تسجيل الدخول</button></p>
+  <p class="auth-switch"><button class="link-btn" data-nav="welcome">العودة إلى الترحيب</button></p>
+</section>
+
+<!-- ============ LOGIN ============ -->
+<section class="screen" id="screen-login" aria-labelledby="loginTitle">
+  <div class="auth-head">
+    <div class="brand"><img class="logo-mark" src="data:image/webp;base64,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" alt="Madar" style="border-radius:12px;object-fit:cover"><div style="text-align:start"><div class="brand-name ltr">Madar</div></div></div>
+    <h1 id="loginTitle" tabindex="-1">تسجيل الدخول</h1>
+    <p>أهلًا بعودتك إلى <span class="ltr">Madar</span></p>
+  </div>
+  <form class="form-card" id="loginForm" novalidate>
+    <div class="form-msg" id="loginMsg" role="alert"></div>
+    <div class="field" data-field="email">
+      <label for="loginEmail">البريد الإلكتروني</label>
+      <input class="input ltr" id="loginEmail" type="email" autocomplete="email" style="text-align:end">
+      <p class="field-error">أدخل بريدًا إلكترونيًا صحيحًا</p>
+    </div>
+    <div class="field" data-field="password">
+      <label for="loginPassword">كلمة المرور</label>
+      <div class="input-wrap has-eye">
+        <input class="input" id="loginPassword" type="password" autocomplete="current-password" placeholder="كلمة المرور">
+        <button type="button" class="eye-btn" data-eye="loginPassword" aria-label="إظهار أو إخفاء كلمة المرور"><svg class="icon"><use href="#i-eye"/></svg></button>
+      </div>
+      <p class="field-error">أدخل كلمة المرور</p>
+    </div>
+    <div style="text-align:end;margin-bottom:16px"><button type="button" class="link-btn" data-nav="forgot">نسيت كلمة المرور؟</button></div>
+    <button class="btn btn-primary" type="submit" id="loginSubmit">تسجيل الدخول</button>
+  </form>
+  <p class="auth-switch">ليس لديك حساب؟ <button class="link-btn" data-nav="register">إنشاء حساب</button></p>
+</section>
+
+<!-- ============ FORGOT ============ -->
+<section class="screen" id="screen-forgot" aria-labelledby="forgotTitle">
+  <div class="page-head">
+    <button class="back-btn" data-back aria-label="رجوع"><svg class="icon"><use href="#i-back"/></svg></button>
+    <h1 id="forgotTitle" tabindex="-1">استعادة كلمة المرور</h1>
+  </div>
+  <p class="page-sub">أدخل بريدك الإلكتروني وسنرسل إليك رمز استعادة إن كان مسجلًا لدينا.</p>
+  <form class="form-card" id="forgotForm" novalidate>
+    <div class="form-msg" id="forgotMsg" role="alert"></div>
+    <div class="field" data-field="email">
+      <label for="forgotEmail">البريد الإلكتروني</label>
+      <input class="input ltr" id="forgotEmail" type="email" autocomplete="email" style="text-align:end">
+      <p class="field-error">أدخل بريدًا إلكترونيًا صحيحًا</p>
+    </div>
+    <button class="btn btn-primary" type="submit" id="forgotSubmit">إرسال رمز الاستعادة</button>
+    <button type="button" class="link-btn" data-nav="reset-password" style="display:block;margin:12px auto 0">لدي رمز استعادة بالفعل</button>
+  </form>
+</section>
+
+<!-- ============ RESET PASSWORD ============ -->
+<section class="screen" id="screen-reset-password" aria-labelledby="resetTitle">
+  <div class="page-head">
+    <button class="back-btn" data-back aria-label="رجوع"><svg class="icon"><use href="#i-back"/></svg></button>
+    <h1 id="resetTitle" tabindex="-1">تعيين كلمة مرور جديدة</h1>
+  </div>
+  <p class="page-sub">أدخل رمز الاستعادة وكلمة المرور الجديدة. إذا انتهت صلاحية الرمز، اطلب رمزًا جديدًا من شاشة الاستعادة.</p>
+  <form class="form-card" id="resetForm" novalidate>
+    <div class="form-msg" id="resetMsg" role="alert"></div>
+    <div class="field" data-field="email">
+      <label for="resetEmail">البريد الإلكتروني</label>
+      <input class="input ltr" id="resetEmail" type="email" autocomplete="email" style="text-align:end">
+      <p class="field-error">أدخل بريدًا إلكترونيًا صحيحًا</p>
+    </div>
+    <div class="field" data-field="code">
+      <label for="resetCode">رمز الاستعادة</label>
+      <input class="input code-input ltr" id="resetCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••">
+      <p class="field-error">أدخل الرمز المكوّن من 6 أرقام</p>
+    </div>
+    <div class="field" data-field="password">
+      <label for="resetPassword">كلمة المرور الجديدة</label>
+      <div class="input-wrap has-eye">
+        <input class="input" id="resetPassword" type="password" autocomplete="new-password" placeholder="8 أحرف على الأقل">
+        <button type="button" class="eye-btn" data-eye="resetPassword" aria-label="إظهار أو إخفاء كلمة المرور الجديدة"><svg class="icon"><use href="#i-eye"/></svg></button>
+      </div>
+      <p class="field-error">كلمة المرور يجب أن تكون 8 أحرف على الأقل</p>
+    </div>
+    <div class="field" data-field="confirm">
+      <label for="resetConfirm">تأكيد كلمة المرور الجديدة</label>
+      <div class="input-wrap has-eye">
+        <input class="input" id="resetConfirm" type="password" autocomplete="new-password" placeholder="أعد كتابة كلمة المرور">
+        <button type="button" class="eye-btn" data-eye="resetConfirm" aria-label="إظهار أو إخفاء تأكيد كلمة المرور"><svg class="icon"><use href="#i-eye"/></svg></button>
+      </div>
+      <p class="field-error">كلمتا المرور غير متطابقتين</p>
+    </div>
+    <button class="btn btn-primary" type="submit" id="resetSubmit">تعيين كلمة المرور</button>
+  </form>
+</section>
+
+<!-- ============ HOME ============ -->
+<section class="screen" id="screen-home" aria-labelledby="homeBigTitle">
+  <div class="home-top">
+    <button class="wallet-picker" id="walletPicker" aria-haspopup="true">
+      <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span id="walletPickerLabel">كل الحسابات</span>
+      <svg class="icon icon-sm"><use href="#i-chev-down"/></svg>
+    </button>
+    <div class="home-top-icons">
+      <button class="icon-btn" data-nav="notifications" aria-label="الإشعارات"><svg class="icon"><use href="#i-bell"/></svg></button>
+      <button class="icon-btn" data-nav="markets" aria-label="بحث في الأسواق"><svg class="icon"><use href="#i-search"/></svg></button>
+      <button class="avatar" id="homeAvatar" data-nav="account" aria-label="الحساب">م</button>
+    </div>
+  </div>
+  <span class="sr-only" id="homeGreeting">أهلًا بك في Madar</span>
+  <span class="sr-only" id="homeTitle" tabindex="-1">—</span>
+
+  <h1 class="home-big-title" id="homeBigTitle">عملات المحفظة...!</h1>
+  <p class="home-wallet-line"><svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>عنوان المحفظة غير متاح بعد</p>
+
+  <div class="home-balance">
+    <div class="glass-stack" aria-hidden="true">
+      <div class="glass-card sol"><svg viewBox="0 0 32 32" width="24" height="24" aria-hidden="true"><defs><linearGradient id="solG2" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#9945FF"/><stop offset=".5" stop-color="#8752F3"/><stop offset="1" stop-color="#14F195"/></linearGradient></defs><path d="M8 7 L11 4 H27 L24 7 Z" fill="url(#solG2)"/><path d="M8 17.5 L11 14.5 H27 L24 17.5 Z" fill="url(#solG2)"/><path d="M8 28 L11 25 H27 L24 28 Z" fill="url(#solG2)"/></svg><span>Solana</span></div>
+      <div class="glass-card btc"><svg viewBox="0 0 32 32" width="24" height="24" aria-hidden="true"><circle cx="16" cy="16" r="16" fill="#F7931A"/><text x="16" y="22.5" text-anchor="middle" font-size="17" font-weight="800" fill="#fff" font-family="Arial">₿</text></svg><span>Bitcoin</span></div>
+      <div class="glass-card eth"><svg viewBox="0 0 32 32" width="24" height="24" aria-hidden="true"><circle cx="16" cy="16" r="16" fill="#627EEA"/><path d="M16 5 L23 16.5 L16 20.5 L9 16.5 Z" fill="#fff" opacity=".95"/><path d="M16 22 L23 18.2 L16 27 L9 18.2 Z" fill="#fff" opacity=".75"/></svg><span>Ethereum</span></div>
+    </div>
+    <div class="home-balance-main">
+      <div class="balance-label">إجمالي قيمة المحفظة
+        <button class="eye-btn" id="balanceEye" style="position:static;transform:none;width:36px;height:36px;color:var(--muted)" aria-label="إخفاء أو إظهار الرصيد"><svg class="icon"><use href="#i-eye"/></svg></button>
+      </div>
+      <div class="balance-value" id="balanceValue">$0.00</div>
+      <div class="balance-actions">
+        <button class="btn btn-light" data-nav="wallet">عرض التفاصيل</button>
+        <button class="btn btn-outline-light sr-only" id="dashboardRetry" aria-label="تحديث"><svg class="icon icon-sm"><use href="#i-refresh"/></svg>تحديث</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="home-quick" role="group" aria-label="إجراءات سريعة">
+    <button class="quick primary" data-quick="deposit" aria-disabled="true"><span class="q-ico"><svg class="icon"><use href="#i-plus"/></svg></span>إيداع</button>
+    <button class="quick" data-quick="withdraw" aria-disabled="true"><span class="q-ico"><svg class="icon"><use href="#i-send"/></svg></span>إرسال</button>
+    <button class="quick" data-quick="deposit" aria-disabled="true"><span class="q-ico"><svg class="icon"><use href="#i-receive"/></svg></span>استلام</button>
+    <button class="quick" data-quick="swap" aria-disabled="true"><span class="q-ico"><svg class="icon"><use href="#i-swap"/></svg></span>تبديل</button>
+  </div>
+  <p class="home-quick-note">الإجراءات المالية معطلة حتى اكتمال ربط مزود الخدمة والتحقق منه.</p>
+
+  <h2 class="stash-title">كل عملاتك في مكان واحد!</h2>
+  <div class="coins-card">
+  <div class="coin-row" data-home-coin="ETH">
+    <span class="c-ico" style="background:rgba(98,126,234,.18)"><svg viewBox="0 0 32 32" width="24" height="24" aria-hidden="true"><circle cx="16" cy="16" r="16" fill="#627EEA"/><path d="M16 5 L23 16.5 L16 20.5 L9 16.5 Z" fill="#fff" opacity=".95"/><path d="M16 22 L23 18.2 L16 27 L9 18.2 Z" fill="#fff" opacity=".75"/></svg></span>
+    <span class="c-id"><span class="c-name ltr">Ethereum</span><br><span class="c-sym ltr">ETH</span></span>
+    <span class="c-spark" aria-hidden="true"></span>
+    <span class="c-price"><b>غير متاح</b><small>السعر بعد الربط</small></span>
+  </div>
+  <div class="coin-row" data-home-coin="BTC">
+    <span class="c-ico" style="background:rgba(247,147,26,.16)"><svg viewBox="0 0 32 32" width="24" height="24" aria-hidden="true"><circle cx="16" cy="16" r="16" fill="#F7931A"/><text x="16" y="22.5" text-anchor="middle" font-size="17" font-weight="800" fill="#fff" font-family="Arial">₿</text></svg></span>
+    <span class="c-id"><span class="c-name ltr">Bitcoin</span><br><span class="c-sym ltr">BTC</span></span>
+    <span class="c-spark" aria-hidden="true"></span>
+    <span class="c-price"><b>غير متاح</b><small>السعر بعد الربط</small></span>
+  </div>
+  <div class="coin-row" data-home-coin="SOL">
+    <span class="c-ico" style="background:rgba(255,255,255,.07)"><svg viewBox="0 0 32 32" width="24" height="24" aria-hidden="true"><defs><linearGradient id="solG4" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#9945FF"/><stop offset=".5" stop-color="#8752F3"/><stop offset="1" stop-color="#14F195"/></linearGradient></defs><path d="M8 7 L11 4 H27 L24 7 Z" fill="url(#solG4)"/><path d="M8 17.5 L11 14.5 H27 L24 17.5 Z" fill="url(#solG4)"/><path d="M8 28 L11 25 H27 L24 28 Z" fill="url(#solG4)"/></svg></span>
+    <span class="c-id"><span class="c-name ltr">Solana</span><br><span class="c-sym ltr">SOL</span></span>
+    <span class="c-spark" aria-hidden="true"></span>
+    <span class="c-price"><b>غير متاح</b><small>السعر بعد الربط</small></span>
+  </div>
+  </div>
+</section>
+
+<!-- ============ WALLET ============ -->
+<section class="screen" id="screen-wallet" aria-labelledby="walletTitle">
+  <div class="page-head"><h1 id="walletTitle" tabindex="-1">المحفظة</h1>
+    <button class="icon-btn" data-nav="notifications" aria-label="الإشعارات"><svg class="icon"><use href="#i-bell"/></svg></button>
+  </div>
+  <p class="page-sub">أصولك وأرصدتك من قاعدة بيانات Madar. الإيداع والسحب بانتظار مزود الخدمة.</p>
+
+  <div class="balance-card">
+    <div class="balance-main">
+      <div class="balance-label">إجمالي قيمة المحفظة</div>
+      <div class="balance-value" data-balance-value>$0.00</div>
+    </div>
+    <div class="coin-side" aria-hidden="true">
+      <div class="mini-card"><svg viewBox="0 0 32 32" width="22" height="22" aria-hidden="true"><defs><linearGradient id="solG" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#9945FF"/><stop offset=".5" stop-color="#8752F3"/><stop offset="1" stop-color="#14F195"/></linearGradient></defs><path d="M8 7 L11 4 H27 L24 7 Z" fill="url(#solG)"/><path d="M8 17.5 L11 14.5 H27 L24 17.5 Z" fill="url(#solG)"/><path d="M8 28 L11 25 H27 L24 28 Z" fill="url(#solG)"/></svg><span class="ltr">Solana</span></div>
+      <div class="mini-card"><svg viewBox="0 0 32 32" width="22" height="22" aria-hidden="true"><circle cx="16" cy="16" r="16" fill="#F7931A"/><text x="16" y="22.5" text-anchor="middle" font-size="17" font-weight="800" fill="#fff" font-family="Arial">₿</text></svg><span class="ltr">Bitcoin</span></div>
+      <div class="mini-card"><svg viewBox="0 0 32 32" width="22" height="22" aria-hidden="true"><circle cx="16" cy="16" r="16" fill="#627EEA"/><path d="M16 5 L23 16.5 L16 20.5 L9 16.5 Z" fill="#fff" opacity=".95"/><path d="M16 22 L23 18.2 L16 27 L9 18.2 Z" fill="#fff" opacity=".75"/></svg><span class="ltr">Ethereum</span></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="kv"><span>الرصيد المتاح</span><b id="walletAvailable" class="ltr">غير متاح</b></div>
+    <div class="kv"><span>المبالغ المحجوزة</span><b id="walletReserved" class="ltr">غير متاح</b></div>
+    <div class="kv"><span>عدد الأصول</span><b id="walletAssetsCount">غير متاح</b></div>
+    <div class="kv"><span>مصدر الرصيد</span><b>قاعدة البيانات</b></div>
+    <div class="kv"><span>مزود الإيداع والسحب</span><b>لم يُربط بعد</b></div>
+  </div>
+
+  <div class="quick-actions" role="group" aria-label="إجراءات المحفظة">
+    <button class="quick primary" data-nav="deposit"><span class="q-ico"><svg class="icon"><use href="#i-plus"/></svg></span>إيداع</button>
+    <button class="quick" data-nav="withdraw"><span class="q-ico"><svg class="icon"><use href="#i-send"/></svg></span>إرسال</button>
+    <button class="quick" data-nav="deposit"><span class="q-ico"><svg class="icon"><use href="#i-receive"/></svg></span>استلام</button>
+    <button class="quick" data-nav="swap"><span class="q-ico"><svg class="icon"><use href="#i-swap"/></svg></span>تبديل</button>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-head"><h2>توزيع الأصول</h2></div>
+      <div class="chart-empty">لا توزيع لعرضه بعد.<br>سيظهر عند توفر أرصدة فعلية من المزود.</div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>أصولي</h2></div>
+      <div id="walletAssets">
+        <div class="empty">
+          <svg class="icon"><use href="#i-coin"/></svg>
+          <b>لا توجد أصول بعد</b>
+          <p>أصولك تظهر هنا من قاعدة البيانات عند وجود رصيد فعلي.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="notice notice-violet">
+    <svg class="icon"><use href="#i-info"/></svg>
+    <span>ستُفصل المحافظ والشبكات والحسابات هنا بوضوح بحسب مزود الخدمة عند الربط. لا توجد عناوين محافظ حاليًا.</span>
+  </div>
+  <button class="btn btn-ghost" data-nav="transactions" style="margin-top:18px">عرض سجل المعاملات والأوامر</button>
+</section>
+
+<!-- ============ MARKETS ============ -->
+<section class="screen" id="screen-markets" aria-labelledby="marketsTitle">
+  <div class="page-head"><h1 id="marketsTitle" tabindex="-1">الأسواق</h1>
+    <button class="icon-btn" data-nav="notifications" aria-label="الإشعارات"><svg class="icon"><use href="#i-bell"/></svg></button>
+  </div>
+  <p class="page-sub">أسعار الأصول الرقمية من مصدر موثوق، مع وقت آخر تحديث.</p>
+
+  <div class="search-wrap">
+    <svg class="icon"><use href="#i-search"/></svg>
+    <input class="input" id="marketSearch" type="search" placeholder="ابحث بالاسم أو الرمز…" aria-label="بحث في الأسواق">
+  </div>
+  <div class="chips" role="group" aria-label="تصفية الأسواق" data-chip-group="markets">
+    <button class="chip active">الكل</button>
+    <button class="chip">المفضلة</button>
+    <button class="chip">الأكثر ارتفاعًا</button>
+    <button class="chip">الأكثر انخفاضًا</button>
+  </div>
+
+  <div class="card">
+    <div class="kv"><span>مصدر الأسعار</span><b id="marketsSource">—</b></div>
+    <div class="kv"><span>آخر تحديث</span><b id="marketsUpdated">—</b></div>
+  </div>
+
+  <div class="card" id="marketsState">
+    <div class="empty">
+      <svg class="icon"><use href="#i-chart"/></svg>
+      <b id="marketsStateTitle">جارٍ جلب الأسعار…</b>
+      <p id="marketsStateText">أسعار حقيقية من مصدرها، بدون أي أرقام وهمية.</p>
+      <button class="btn btn-ghost btn-sm" id="marketsRetry"><svg class="icon icon-sm"><use href="#i-refresh"/></svg>إعادة المحاولة</button>
+      <button class="link-btn" data-nav="asset-details" style="display:block;margin:14px auto 0">كيف ستظهر شاشة تفاصيل الأصل؟</button>
+    </div>
+  </div>
+<div id="marketsList"></div>
+</section>
+
+<!-- ============ ASSET DETAILS ============ -->
+<section class="screen" id="screen-asset-details" aria-labelledby="assetTitle">
+  <div class="page-head">
+    <button class="back-btn" data-back aria-label="رجوع"><svg class="icon"><use href="#i-back"/></svg></button>
+    <h1 id="assetTitle" tabindex="-1">تفاصيل الأصل</h1>
+    <button class="icon-btn" id="assetWatchBtn" aria-label="إضافة إلى قائمة المتابعة"><svg class="icon"><use href="#i-star"/></svg></button>
+  </div>
+  <p class="page-sub">ستظهر هنا بيانات الأصل الفعلية عند ربط مصدر الأسعار.</p>
+
+  <div class="card">
+    <div class="kv"><span>السعر الحالي</span><b>غير متاح</b></div>
+    <div class="kv"><span>التغير اليومي</span><b>غير متاح</b></div>
+    <div class="kv"><span>حجم التداول</span><b>غير متاح</b></div>
+    <div class="kv"><span>مصدر الأسعار</span><b id="assetSource">—</b></div>
+    <div class="kv"><span>آخر تحديث</span><b id="assetUpdated">—</b></div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2>رسم الأسعار</h2></div>
+    <div class="chips" role="group" aria-label="فترة الرسم" data-chip-group="asset-chart">
+      <button class="chip active">يوم</button><button class="chip">أسبوع</button><button class="chip">شهر</button><button class="chip">سنة</button>
+    </div>
+    <div class="chart-empty">لا توجد بيانات أسعار بعد.<br>لن نرسم أي منحنى قبل توفر سجل أسعار فعلي.</div>
+  </div>
+
+  <div class="notice notice-violet">
+    <svg class="icon"><use href="#i-info"/></svg>
+    <span>عند الربط ستُميَّز البيانات المتأخرة أو القديمة بوضوح، ولن تُوصف الأسعار بأنها مباشرة إلا إذا كانت كذلك فعلًا.</span>
+  </div>
+  <button class="btn btn-primary" disabled style="margin-top:18px">التبديل غير متاح حاليًا</button>
+  <p style="text-align:center;color:var(--muted);font-size:13.5px;margin-top:9px">سيُفعَّل عند ربط خدمة التنفيذ والتحقق منها.</p>
+</section>
+
+<!-- ============ INVESTMENTS ============ -->
+<section class="screen" id="screen-investments" aria-labelledby="investTitle">
+  <div class="page-head"><h1 id="investTitle" tabindex="-1">الاستثمارات</h1>
+    <button class="icon-btn" data-nav="notifications" aria-label="الإشعارات"><svg class="icon"><use href="#i-bell"/></svg></button>
+  </div>
+  <p class="page-sub">منتجات استثمارية بشروط ورسوم ومخاطر واضحة قبل أي التزام.</p>
+
+  <div class="card">
+    <div class="empty">
+      <svg class="icon"><use href="#i-invest"/></svg>
+      <b>لا منتجات استثمارية بعد</b>
+      <p>لم تُضف أي منتجات أو باقات حتى الآن. عند توفر منتج حقيقي ستظهر هنا تفاصيله كاملة: الوصف، الأصل، مستوى المخاطر، الرسوم، الشروط، المدة، والحد الأدنى.</p>
+      <button class="btn btn-ghost btn-sm" data-nav="notifications">تفضيلات الإشعارات</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2>استثماراتي</h2></div>
+    <div class="empty">
+      <svg class="icon"><use href="#i-list"/></svg>
+      <b>لا استثمارات حالية</b>
+      <p>ستظهر هنا استثماراتك الفعلية وحالاتها بعد ربط خدمة التنفيذ.</p>
+    </div>
+  </div>
+
+  <div class="risk-note" role="note">الاستثمار في الأصول الرقمية ينطوي على مخاطر، وقد تفقد جزءًا من رأس مالك أو كامل قيمته لا يوجد عائد ثابت أو مضمون.</div>
+</section>
+
+<!-- ============ DEPOSIT / RECEIVE ============ -->
+<section class="screen" id="screen-deposit" aria-labelledby="depositTitle">
+  <div class="page-head">
+    <button class="back-btn" data-back aria-label="رجوع"><svg class="icon"><use href="#i-back"/></svg></button>
+    <h1 id="depositTitle" tabindex="-1">الإيداع والاستلام</h1>
+  </div>
+  <p class="page-sub">استلم الأصول إلى عنوان محفظتك لدى مزود الخدمة.</p>
+
+  <div class="notice notice-warn">
+    <svg class="icon"><use href="#i-warn"/></svg>
+    <span><b>الخدمة غير متاحة حاليًا.</b> مزود المحفظة غير مربوط بعد، لذلك لا يوجد عنوان استلام ولا رمز QR. لا ترسل أي أصول إلى أي عنوان باسم <span class="ltr">Madar</span> حاليًا.</span>
+  </div>
+
+  <form class="form-card" aria-label="نموذج الإيداع">
+    <fieldset disabled style="border:none">
+      <div class="field">
+        <label for="depositAsset">الأصل</label>
+        <select class="input" id="depositAsset"><option>بانتظار تأكيد المزود</option></select>
+      </div>
+      <div class="field">
+        <label for="depositNetwork">الشبكة</label>
+        <select class="input" id="depositNetwork"><option>بانتظار تأكيد المزود</option></select>
+      </div>
+    </fieldset>
+    <div class="qr-placeholder">
+      <div><svg class="icon"><use href="#i-qr"/></svg><br>سيظهر رمز QR هنا<br>عند إصدار عنوان فعلي من المزود</div>
+    </div>
+    <div class="kv"><span>عنوان الاستلام</span><b class="ltr">—</b></div>
+    <div class="kv"><span>الحد الأدنى للإيداع</span><b>غير متاح</b></div>
+    <div class="kv"><span>التأكيدات المطلوبة</span><b>غير متاح</b></div>
+    <div class="kv"><span>المذكرة / الوسم</span><b>عند الحاجة فقط</b></div>
+    <button class="btn btn-primary" disabled style="margin-top:18px">الإيداع غير متاح حاليًا</button>
+  </form>
+
+  <div class="notice notice-red">
+    <svg class="icon"><use href="#i-warn"/></svg>
+    <span>تحذير دائم: إرسال أصل عبر شبكة غير مطابقة لشبكة العنوان قد يؤدي إلى فقدان الأصول نهائيًا. تأكد دائمًا من الأصل والشبكة قبل الإرسال.</span>
+  </div>
+</section>
+
+<!-- ============ WITHDRAW / SEND ============ -->
+<section class="screen" id="screen-withdraw" aria-labelledby="withdrawTitle">
+  <div class="page-head">
+    <button class="back-btn" data-back aria-label="رجوع"><svg class="icon"><use href="#i-back"/></svg></button>
+    <h1 id="withdrawTitle" tabindex="-1">الإرسال والسحب</h1>
+  </div>
+  <p class="page-sub">أرسل الأصول إلى عنوان خارجي بعد مراجعة الرسوم والتأكيد الصريح.</p>
+
+  <div class="notice notice-warn">
+    <svg class="icon"><use href="#i-warn"/></svg>
+    <span><b>الخدمة غير متاحة حاليًا.</b> مزود المحفظة غير مربوط بعد، ولا يمكن تنفيذ أي سحب أو خصم أي رصيد.</span>
+  </div>
+
+  <form class="form-card" aria-label="نموذج السحب">
+    <fieldset disabled style="border:none">
+      <div class="field">
+        <label for="withdrawAsset">الأصل</label>
+        <select class="input" id="withdrawAsset"><option>بانتظار تأكيد المزود</option></select>
+      </div>
+      <div class="field">
+        <label for="withdrawNetwork">الشبكة</label>
+        <select class="input" id="withdrawNetwork"><option>بانتظار تأكيد المزود</option></select>
+      </div>
+      <div class="field">
+        <label for="withdrawAddress">عنوان المستلم</label>
+        <input class="input ltr" id="withdrawAddress" type="text" placeholder="عنوان المحفظة" style="text-align:end">
+      </div>
+      <div class="field">
+        <label for="withdrawAmount">المبلغ</label>
+        <input class="input ltr" id="withdrawAmount" type="text" inputmode="decimal" placeholder="0.00" style="text-align:end">
+      </div>
+      <div class="field">
+        <label for="withdrawMemo">المذكرة / الوسم (عند الحاجة)</label>
+        <input class="input ltr" id="withdrawMemo" type="text" placeholder="—" style="text-align:end">
+      </div>
+    </fieldset>
+    <div class="kv"><span>الرصيد المتاح</span><b>غير متاح</b></div>
+    <div class="kv"><span>رسوم الشبكة والمزود</span><b>غير متاح</b></div>
+    <div class="kv"><span>الإجمالي المخصوم</span><b>غير متاح</b></div>
+    <div class="kv"><span>صافي المبلغ المستلم</span><b>غير متاح</b></div>
+    <button class="btn btn-primary" disabled style="margin-top:18px">السحب غير متاح حاليًا</button>
+    <p style="color:var(--muted);font-size:13.5px;margin-top:12px;text-align:center">عند التفعيل: مراجعة كاملة للرسوم، تأكيد صريح، تحقق أمني إضافي، ومنع للإرسال المكرر.</p>
+  </form>
+</section>
+
+<!-- ============ SWAP ============ -->
+<section class="screen" id="screen-swap" aria-labelledby="swapTitle">
+  <div class="page-head">
+    <button class="back-btn" data-back aria-label="رجوع"><svg class="icon"><use href="#i-back"/></svg></button>
+    <h1 id="swapTitle" tabindex="-1">التبديل والتداول</h1>
+  </div>
+  <p class="page-sub">بدّل بين الأصول بعرض سعر فعلي من خدمة التنفيذ.</p>
+
+  <div class="notice notice-warn">
+    <svg class="icon"><use href="#i-warn"/></svg>
+    <span><b>الخدمة غير متاحة حاليًا.</b> خدمة التنفيذ غير مربوطة بعد، فلا توجد عروض أسعار ولا تنفيذ محاكى.</span>
+  </div>
+
+  <form class="form-card" aria-label="نموذج التبديل">
+    <fieldset disabled style="border:none">
+      <div class="field">
+        <label for="swapFrom">الأصل الذي ستبيعه</label>
+        <select class="input" id="swapFrom"><option>بانتظار تأكيد المزود</option></select>
+      </div>
+      <div class="field">
+        <label for="swapAmount">المبلغ</label>
+        <input class="input ltr" id="swapAmount" type="text" inputmode="decimal" placeholder="0.00" style="text-align:end">
+      </div>
+      <div style="text-align:center;margin:-2px 0 14px;color:var(--violet-light)" aria-hidden="true"><svg class="icon"><use href="#i-swap"/></svg></div>
+      <div class="field">
+        <label for="swapTo">الأصل الذي ستشتريه</label>
+        <select class="input" id="swapTo"><option>بانتظار تأكيد المزود</option></select>
+      </div>
+    </fieldset>
+    <div class="kv"><span>عرض السعر الفعلي</span><b>غير متاح</b></div>
+    <div class="kv"><span>الرسوم</span><b>غير متاح</b></div>
+    <div class="kv"><span>المبلغ المتوقع استلامه</span><b>غير متاح</b></div>
+    <div class="kv"><span>صلاحية عرض السعر</span><b>غير متاح</b></div>
+    <button class="btn btn-primary" disabled style="margin-top:18px">التبديل غير متاح حاليًا</button>
+    <p style="color:var(--muted);font-size:13.5px;margin-top:12px;text-align:center">عند التفعيل: يُحدَّث عرض السعر عند انتهاء صلاحيته، ولا يُعرض نجاح قبل تأكيد خدمة التنفيذ.</p>
+  </form>
+</section>
+
+<!-- ============ TRANSACTIONS & ORDERS ============ -->
+<section class="screen" id="screen-transactions" aria-labelledby="txTitle">
+  <div class="page-head">
+    <button class="back-btn" data-back aria-label="رجوع"><svg class="icon"><use href="#i-back"/></svg></button>
+    <h1 id="txTitle" tabindex="-1">المعاملات والأوامر</h1>
+  </div>
+  <p class="page-sub">سجل مالي كامل قابل للبحث والتصفية، لا يُحذف ولا يُعدَّل لإخفاء أي عملية.</p>
+
+  <div class="chips" role="group" aria-label="نوع السجل" data-chip-group="tx-tabs">
+    <button class="chip active" data-tx-tab="transactions">المعاملات</button>
+    <button class="chip" data-tx-tab="orders">الأوامر</button>
+  </div>
+
+  <div class="search-wrap">
+    <svg class="icon"><use href="#i-search"/></svg>
+    <input class="input" id="txSearch" type="search" placeholder="ابحث برقم العملية أو الأصل…" aria-label="بحث في السجل">
+  </div>
+  <div class="filter-row">
+    <select class="input" id="txTypeFilter" aria-label="تصفية حسب النوع">
+      <option value="">كل الأنواع</option><option value="deposit">إيداع</option><option value="withdraw">سحب</option>
+      <option value="swap">تبديل</option><option value="investment">استثمار</option>
+    </select>
+    <select class="input" id="txStatusFilter" aria-label="تصفية حسب الحالة">
+      <option value="">كل الحالات</option><option value="pending">قيد المعالجة</option><option value="completed">مكتملة</option>
+      <option value="partial">تنفيذ جزئي</option><option value="failed">فاشلة</option>
+    </select>
+  </div>
+
+  <div class="card">
+    <div class="empty">
+      <svg class="icon"><use href="#i-list"/></svg>
+      <b id="txEmptyTitle">لا معاملات بعد</b>
+      <p id="txEmptyText">ستظهر هنا عملياتك الفعلية مع الرقم والمبلغ والرسوم والشبكة والحالة ورابط مستكشف الشبكة عند توفره.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ KYC ============ -->
+<section class="screen" id="screen-kyc" aria-labelledby="kycTitle">
+  <div class="page-head">
+    <button class="back-btn" data-back aria-label="رجوع"><svg class="icon"><use href="#i-back"/></svg></button>
+    <h1 id="kycTitle" tabindex="-1">التحقق من الهوية</h1>
+  </div>
+  <p class="page-sub">حالة التحقق ومتطلباته بحسب خدمة التحقق التي ستُربط.</p>
+
+  <div class="card">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap">
+      <h2>حالة التحقق</h2>
+      <span class="status-pill"><svg class="icon icon-sm"><use href="#i-clock"/></svg>لم يبدأ</span>
+    </div>
+    <div class="steps">
+      <div class="step"><span class="step-num">1</span><div><b>تقديم البيانات</b><small>عبر خدمة تحقق آمنة عند ربطها</small></div></div>
+      <div class="step"><span class="step-num">2</span><div><b>المراجعة</b><small>قد تُطلب معلومات إضافية مع توضيح السبب</small></div></div>
+      <div class="step"><span class="step-num">3</span><div><b>النتيجة</b><small>مكتمل أو غير مقبول مع السبب من المزود</small></div></div>
+    </div>
+  </div>
+
+  <div class="notice notice-violet">
+    <svg class="icon"><use href="#i-shield"/></svg>
+    <span>لا نجمع أي مستندات حساسة حاليًا. سيبدأ التحقق فقط بعد إعداد خدمة حفظ ومعالجة آمنة وتحديد الغرض منها، ورفع المستند لا يعني الموافقة النهائية.</span>
+  </div>
+  <button class="btn btn-primary" disabled style="margin-top:18px">بدء التحقق غير متاح حاليًا</button>
+  <p style="text-align:center;color:var(--muted);font-size:13.5px;margin-top:9px">سيُفعَّل عند ربط خدمة التحقق من الهوية.</p>
+</section>
+
+<!-- ============ ACCOUNT ============ -->
+<section class="screen" id="screen-account" aria-labelledby="accountTitle">
+  <div class="page-head"><h1 id="accountTitle" tabindex="-1">الحساب</h1>
+    <button class="icon-btn" data-nav="notifications" aria-label="الإشعارات"><svg class="icon"><use href="#i-bell"/></svg></button>
+  </div>
+
+  <div class="card" style="display:flex;align-items:center;gap:16px">
+    <div class="avatar" id="accountAvatar" style="width:60px;height:60px;font-size:24px" aria-hidden="true">م</div>
+    <div style="min-width:0">
+      <b id="accountName" style="font-size:19px;display:block">—</b>
+      <span id="accountEmail" style="color:var(--muted);font-size:14.5px">لا حساب مسجل دخوله حاليًا</span>
+    </div>
+  </div>
+
+  <nav class="menu-list" aria-label="إعدادات الحساب">
+    <button class="menu-item" data-nav="profile"><svg class="icon"><use href="#i-user"/></svg><span class="grow">المعلومات الشخصية</span><svg class="icon icon-sm chev"><use href="#i-chev"/></svg></button>
+    <button class="menu-item" data-nav="kyc"><svg class="icon"><use href="#i-shield"/></svg><span class="grow">التحقق من الهوية<small>الحالة: لم يبدأ</small></span><svg class="icon icon-sm chev"><use href="#i-chev"/></svg></button>
+    <button class="menu-item" data-nav="change-password"><svg class="icon"><use href="#i-lock"/></svg><span class="grow">تغيير كلمة المرور</span><svg class="icon icon-sm chev"><use href="#i-chev"/></svg></button>
+    <button class="menu-item" data-unavailable="التحقق بخطوتين سيُفعَّل عند دعمه من خدمة الحسابات وربطه فعليًا."><svg class="icon"><use href="#i-shield"/></svg><span class="grow">التحقق بخطوتين<small>غير متاح حاليًا</small></span><svg class="icon icon-sm chev"><use href="#i-chev"/></svg></button>
+    <button class="menu-item" data-unavailable="إدارة الجلسات والأجهزة ستظهر هنا عند تسجيل الدخول بحساب حقيقي."><svg class="icon"><use href="#i-device"/></svg><span class="grow">الجلسات والأجهزة<small>تتطلب حسابًا مسجلًا</small></span><svg class="icon icon-sm chev"><use href="#i-chev"/></svg></button>
+    <button class="menu-item" data-nav="notifications"><svg class="icon"><use href="#i-bell"/></svg><span class="grow">الإشعارات وتفضيلاتها</span><svg class="icon icon-sm chev"><use href="#i-chev"/></svg></button>
+    <button class="menu-item" data-nav="transactions"><svg class="icon"><use href="#i-list"/></svg><span class="grow">المعاملات والأوامر</span><svg class="icon icon-sm chev"><use href="#i-chev"/></svg></button>
+  </nav>
+
+  <div class="card">
+    <div class="card-head"><h2>تفضيلات العرض</h2></div>
+    <div class="field" style="margin-top:12px">
+      <label for="prefLanguage">اللغة</label>
+      <select class="input" id="prefLanguage">
+        <option value="ar" selected>العربية</option>
+        <option value="en" disabled>English — قريبًا عند اكتمال الترجمة</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="prefCurrency">عملة العرض</label>
+      <select class="input" id="prefCurrency">
+        <option value="USD" selected>USD — دولار أمريكي</option>
+        <option value="EUR">EUR — يورو</option>
+        <option value="TRY">TRY — ليرة تركية</option>
+        <option value="SYP">SYP — ليرة سورية</option>
+      </select>
+    </div>
+    <div class="menu-item" style="border:none;padding:8px 0;min-height:52px">
+      <span class="grow">إخفاء الأرصدة<small>يُحفظ على هذا الجهاز فقط</small></span>
+      <span class="switch"><input type="checkbox" id="prefHideBalances" aria-label="إخفاء الأرصدة"><i></i></span>
+    </div>
+  </div>
+
+  <nav class="menu-list" aria-label="المساعدة والقانوني">
+    <button class="menu-item" data-nav="help"><svg class="icon"><use href="#i-help"/></svg><span class="grow">مركز المساعدة والأسئلة الشائعة</span><svg class="icon icon-sm chev"><use href="#i-chev"/></svg></button>
+    <button class="menu-item" data-legal="terms"><svg class="icon"><use href="#i-doc"/></svg><span class="grow">شروط الاستخدام</span><svg class="icon icon-sm chev"><use href="#i-chev"/></svg></button>
+    <button class="menu-item" data-legal="privacy"><svg class="icon"><use href="#i-doc"/></svg><span class="grow">سياسة الخصوصية</span><svg class="icon icon-sm chev"><use href="#i-chev"/></svg></button>
+    <button class="menu-item" data-legal="risk"><svg class="icon"><use href="#i-warn"/></svg><span class="grow">الإفصاح عن المخاطر</span><svg class="icon icon-sm chev"><use href="#i-chev"/></svg></button>
+  </nav>
+
+  <button class="btn btn-ghost" id="logoutBtn" style="margin-top:20px;color:#F3B7C0">
+    <svg class="icon"><use href="#i-logout"/></svg><span id="logoutLabel">تسجيل الخروج</span>
+  </button>
+  <p id="appVersionLine" style="text-align:center;color:var(--muted);font-size:13px;margin-top:22px"><span class="ltr">Madar v1.0.9</span></p>
+</section>
+
+<!-- ============ NOTIFICATIONS ============ -->
+<section class="screen" id="screen-notifications" aria-labelledby="notifTitle">
+  <div class="page-head">
+    <button class="back-btn" data-back aria-label="رجوع"><svg class="icon"><use href="#i-back"/></svg></button>
+    <h1 id="notifTitle" tabindex="-1">الإشعارات</h1>
+    <button class="link-btn" id="markAllReadBtn" disabled style="opacity:.45">قراءة الكل</button>
+  </div>
+  <p class="page-sub">إشعارات المعاملات والأمان والأسعار.</p>
+
+  <div class="card" id="notifListCard">
+    <div class="empty">
+      <svg class="icon"><use href="#i-bell"/></svg>
+      <b>لا إشعارات بعد</b>
+      <p>ستظهر هنا إشعاراتك الفعلية عند تسجيل الدخول وربط خدمة الإشعارات.</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2>تفضيلات الإشعارات</h2></div>
+    <div class="menu-item" style="padding-inline:0"><span class="grow">إشعارات المعاملات<small>الإيداع والسحب والتبديل</small></span>
+      <span class="switch"><input type="checkbox" data-notif-pref="transactions" checked aria-label="إشعارات المعاملات"><i></i></span></div>
+    <div class="menu-item" style="padding-inline:0"><span class="grow">إشعارات الأمان<small>تسجيل الدخول وتغييرات الحساب</small></span>
+      <span class="switch"><input type="checkbox" data-notif-pref="security" checked aria-label="إشعارات الأمان"><i></i></span></div>
+    <div class="menu-item" style="padding-inline:0;border:none"><span class="grow">إشعارات الأسعار<small>تنبيهات حركة السوق</small></span>
+      <span class="switch"><input type="checkbox" data-notif-pref="prices" aria-label="إشعارات الأسعار"><i></i></span></div>
+    <p style="color:var(--muted);font-size:13.5px;margin-top:10px">تُحفظ هذه التفضيلات على هذا الجهاز حاليًا، وتُربط بحسابك عند تسجيل الدخول.</p>
+  </div>
+</section>
+
+<!-- ============ PROFILE ============ -->
+<section class="screen" id="screen-profile" aria-labelledby="profileTitle">
+  <div class="page-head">
+    <button class="back-btn" data-back aria-label="رجوع"><svg class="icon"><use href="#i-back"/></svg></button>
+    <h1 id="profileTitle" tabindex="-1">المعلومات الشخصية</h1>
+  </div>
+  <form class="form-card" id="profileForm" novalidate>
+    <div class="form-msg" id="profileMsg" role="alert"></div>
+    <div class="field" data-field="full_name">
+      <label for="profileName">الاسم الكامل</label>
+      <input class="input" id="profileName" type="text" autocomplete="name" placeholder="اسمك الكامل">
+      <p class="field-error">أدخل الاسم الكامل (حرفان على الأقل)</p>
+    </div>
+    <div class="field">
+      <label for="profileEmail">البريد الإلكتروني</label>
+      <input class="input ltr" id="profileEmail" type="email" disabled placeholder="—" style="text-align:end">
+      <p style="color:var(--muted);font-size:13px;margin-top:7px">البريد مرتبط بالحساب ولا يُعدَّل من هنا.</p>
+    </div>
+    <div class="kv"><span>حالة الحساب</span><b id="profileStatus">—</b></div>
+    <div class="kv"><span>حالة التحقق من الهوية</span><b>لم يبدأ</b></div>
+    <button class="btn btn-primary" type="submit" id="profileSubmit" style="margin-top:18px">حفظ التغييرات</button>
+  </form>
+</section>
+
+<!-- ============ CHANGE PASSWORD ============ -->
+<section class="screen" id="screen-change-password" aria-labelledby="changePwTitle">
+  <div class="page-head">
+    <button class="back-btn" data-back aria-label="رجوع"><svg class="icon"><use href="#i-back"/></svg></button>
+    <h1 id="changePwTitle" tabindex="-1">تغيير كلمة المرور</h1>
+  </div>
+  <form class="form-card" id="changePwForm" novalidate>
+    <div class="form-msg" id="changePwMsg" role="alert"></div>
+    <div class="field" data-field="current">
+      <label for="currentPassword">كلمة المرور الحالية</label>
+      <div class="input-wrap has-eye">
+        <input class="input" id="currentPassword" type="password" autocomplete="current-password" placeholder="كلمة المرور الحالية">
+        <button type="button" class="eye-btn" data-eye="currentPassword" aria-label="إظهار أو إخفاء كلمة المرور الحالية"><svg class="icon"><use href="#i-eye"/></svg></button>
+      </div>
+      <p class="field-error">أدخل كلمة المرور الحالية</p>
+    </div>
+    <div class="field" data-field="password">
+      <label for="newPassword">كلمة المرور الجديدة</label>
+      <div class="input-wrap has-eye">
+        <input class="input" id="newPassword" type="password" autocomplete="new-password" placeholder="8 أحرف على الأقل">
+        <button type="button" class="eye-btn" data-eye="newPassword" aria-label="إظهار أو إخفاء كلمة المرور الجديدة"><svg class="icon"><use href="#i-eye"/></svg></button>
+      </div>
+      <p class="field-error">كلمة المرور يجب أن تكون 8 أحرف على الأقل</p>
+    </div>
+    <div class="field" data-field="confirm">
+      <label for="newPasswordConfirm">تأكيد كلمة المرور الجديدة</label>
+      <div class="input-wrap has-eye">
+        <input class="input" id="newPasswordConfirm" type="password" autocomplete="new-password" placeholder="أعد كتابة كلمة المرور">
+        <button type="button" class="eye-btn" data-eye="newPasswordConfirm" aria-label="إظهار أو إخفاء تأكيد كلمة المرور"><svg class="icon"><use href="#i-eye"/></svg></button>
+      </div>
+      <p class="field-error">كلمتا المرور غير متطابقتين</p>
+    </div>
+    <button class="btn btn-primary" type="submit" id="changePwSubmit">تغيير كلمة المرور</button>
+  </form>
+</section>
+
+<!-- ============ HELP ============ -->
+<section class="screen" id="screen-help" aria-labelledby="helpTitle">
+  <div class="page-head">
+    <button class="back-btn" data-back aria-label="رجوع"><svg class="icon"><use href="#i-back"/></svg></button>
+    <h1 id="helpTitle" tabindex="-1">مركز المساعدة</h1>
+  </div>
+  <p class="page-sub">إجابات واضحة عن أكثر الأسئلة تكرارًا.</p>
+
+  <div class="card" style="padding-block:8px">
+    <div class="faq-item">
+      <button class="faq-q" aria-expanded="false">لماذا تظهر الخدمات المالية غير متاحة؟<svg class="icon"><use href="#i-chev-down"/></svg></button>
+      <div class="faq-a">لأن مزودي المحافظ والأسعار والتنفيذ لم يُربطوا بعد. نفضّل إظهار الحقيقة على عرض أرصدة أو أسعار وهمية، وستُفعَّل كل خدمة فور اكتمال ربطها والتحقق منها.</div>
+    </div>
+    <div class="faq-item">
+      <button class="faq-q" aria-expanded="false">هل أموالي محفوظة لدى <span class="ltr">Madar</span>؟<svg class="icon"><use href="#i-chev-down"/></svg></button>
+      <div class="faq-a">ستُوضح آلية الحفظ ومزودها بشفافية قبل تفعيل أي إيداع. حتى ذلك الحين لا تستقبل المنصة أي أموال ولا تطلب إرسال أصول إلى أي عنوان.</div>
+    </div>
+    <div class="faq-item">
+      <button class="faq-q" aria-expanded="false">ماذا يحدث إذا أرسلت أصلًا عبر شبكة خاطئة؟<svg class="icon"><use href="#i-chev-down"/></svg></button>
+      <div class="faq-a">قد تُفقد الأصول نهائيًا ولا يمكن استرجاعها عادة. لذلك ستعرض شاشة الإيداع الأصل والشبكة بوضوح مع تحذير قبل أي عملية.</div>
+    </div>
+    <div class="faq-item">
+      <button class="faq-q" aria-expanded="false">هل العوائد مضمونة؟<svg class="icon"><use href="#i-chev-down"/></svg></button>
+      <div class="faq-a">لا. الاستثمار في الأصول الرقمية ينطوي على مخاطر، وقد تفقد جزءًا من رأس مالك أو كامل قيمته. لا نعرض أي عائد ثابت أو مضمون.</div>
+    </div>
+    <div class="faq-item">
+      <button class="faq-q" aria-expanded="false">كيف أتواصل مع الدعم؟<svg class="icon"><use href="#i-chev-down"/></svg></button>
+      <div class="faq-a">ستُضاف قنوات الدعم الرسمية هنا عند إطلاق المنصة. احذر أي جهة تدّعي تمثيل <span class="ltr">Madar</span> وتطلب كلمة مرورك أو عبارتك السرية — لن نطلبها أبدًا.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ LEGAL ============ -->
+<section class="screen" id="screen-legal" aria-labelledby="legalTitle">
+  <div class="page-head">
+    <button class="back-btn" data-back aria-label="رجوع"><svg class="icon"><use href="#i-back"/></svg></button>
+    <h1 id="legalTitle" tabindex="-1">شروط الاستخدام</h1>
+  </div>
+  <div class="card legal-body" id="legalBody"></div>
+</section>
+
+</main>
+
+<!-- ============ BOTTOM NAV ============ -->
+<nav id="bottomNav" aria-label="التنقل الرئيسي" hidden>
+  <div class="bar">
+    <button class="nav-item" data-nav="home"><svg class="icon"><use href="#i-home"/></svg>الرئيسية</button>
+    <button class="nav-item" data-nav="markets"><svg class="icon"><use href="#i-chart"/></svg>الأسواق</button>
+    <button class="nav-item" data-nav="investments" aria-label="الاستثمارات"><span class="nav-center"><svg class="icon"><use href="#i-invest"/></svg></span>الاستثمارات</button>
+    <button class="nav-item" data-nav="wallet"><svg class="icon"><use href="#i-wallet"/></svg>المحفظة</button>
+    <button class="nav-item" data-nav="account"><svg class="icon"><use href="#i-user"/></svg>الحساب</button>
+  </div>
+</nav>
+
+<!-- ============ ACTION SHEET ============ -->
+<div class="sheet-backdrop" id="actionSheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+  <div class="sheet">
+    <div class="grab" aria-hidden="true"></div>
+    <h2 id="sheetTitle">إجراء سريع</h2>
+    <p class="sub">الخدمات المالية غير مربوطة بعد. يمكنك معاينة الشاشات، والتنفيذ معطّل حتى اكتمال الربط.</p>
+    <nav class="menu-list" style="margin-top:0" aria-label="إجراءات سريعة">
+      <button class="menu-item" data-sheet-nav="deposit"><svg class="icon"><use href="#i-plus"/></svg><span class="grow">إيداع / استلام<small>غير متاح حاليًا</small></span><svg class="icon icon-sm chev"><use href="#i-chev"/></svg></button>
+      <button class="menu-item" data-sheet-nav="withdraw"><svg class="icon"><use href="#i-send"/></svg><span class="grow">إرسال / سحب<small>غير متاح حاليًا</small></span><svg class="icon icon-sm chev"><use href="#i-chev"/></svg></button>
+      <button class="menu-item" data-sheet-nav="swap"><svg class="icon"><use href="#i-swap"/></svg><span class="grow">تبديل<small>غير متاح حاليًا</small></span><svg class="icon icon-sm chev"><use href="#i-chev"/></svg></button>
+      <button class="menu-item" data-sheet-nav="investments"><svg class="icon"><use href="#i-invest"/></svg><span class="grow">الاستثمارات<small>لا منتجات بعد</small></span><svg class="icon icon-sm chev"><use href="#i-chev"/></svg></button>
+    </nav>
+    <button class="btn btn-ghost" id="sheetClose" style="margin-top:16px">إغلاق</button>
+  </div>
+</div>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+'use strict';
+/* ================================================================
+   Madar — طبقة الخدمات
+   MADAR_API_URL مربوط بخادم Madar المنشور وقاعدة بيانات Google Sheets.
+   عند النشر يُوضع رابط الويب هنا، وتعمل النماذج مع الباك إند مباشرة.
+   ================================================================ */
+const MADAR_API_URL = 'https://script.google.com/macros/s/AKfycbwm8QQC-qVuN5QISgIetQnzuIkJAMKQpZpL_rtD3e0ZhlomTEjIWupZcxX5OYrhSROn/exec';
+
+const state = {
+  screen: 'welcome',
+  history: [],
+  sessionToken: null,      // يُحفظ فقط عند رد حقيقي من الخادم
+  profile: null,
+  hideBalances: false,
+  balanceAvailable: false,
+  balance: null
+};
+
+const APP_SCREENS = ['home','wallet','markets','asset-details','investments','deposit','withdraw','swap',
+  'transactions','kyc','account','notifications','profile','change-password','help','legal'];
+const TAB_OF = { home:'home', markets:'markets', 'asset-details':'markets', investments:'investments',
+  wallet:'wallet', deposit:'wallet', withdraw:'wallet', swap:'wallet', transactions:'wallet',
+  account:'account', notifications:'account', profile:'account', 'change-password':'account', kyc:'account', help:'account', legal:'account' };
+
+const $ = (s, r) => (r || document).querySelector(s);
+const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+
+/* ---------- API ---------- */
+async function api(action, payload) {
+  if (!MADAR_API_URL) {
+    const err = new Error('SERVICE_NOT_CONNECTED');
+    err.code = 'SERVICE_NOT_CONNECTED';
+    throw err;
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 20000);
+  try {
+    const res = await fetch(MADAR_API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(Object.assign({ action }, payload || {})),
+      signal: controller.signal
+    });
+    const data = await res.json();
+    if (!data || data.ok !== true) {
+      const err = new Error((data && data.error) || 'SERVER_ERROR');
+      err.code = (data && data.error) || 'SERVER_ERROR';
+      err.messageAr = data && data.message_ar;
+      throw err;
+    }
+    return data;
+  } catch (e) {
+    if (e && e.code) throw e;
+    const err = new Error('NETWORK_ERROR');
+    err.code = 'NETWORK_ERROR';
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function apiErrorAr(e, fallback) {
+  if (e && e.messageAr) return e.messageAr;
+  if (e && e.code === 'SERVICE_NOT_CONNECTED') return 'خدمة الحسابات غير متاحة حاليًا. لم يتم إنشاء أي حساب، وسنفعّل التسجيل فور اكتمال ربط الخدمة.';
+  if (e && e.code === 'NETWORK_ERROR') return 'تعذر الاتصال بالخادم. تحقق من الإنترنت ثم أعد المحاولة.';
+  return fallback || 'حدث خطأ، حاول لاحقًا.';
+}
+
+/* ---------- navigation ---------- */
+function showScreen(id, push) {
+  if (!document.getElementById('screen-' + id)) return;
+  /* session guard: in-platform screens need a server-issued session
+     (username/password matched in the database at login). Legal pages
+     stay readable before login, but without bottom navigation. */
+  if (APP_SCREENS.includes(id) && id !== 'legal' && !state.sessionToken) {
+    id = 'welcome';
+    push = false;
+    state.history = [];
+  }
+  if (push !== false && state.screen !== id) state.history.push(state.screen);
+  state.screen = id;
+  $$('.screen').forEach(s => s.classList.toggle('active', s.id === 'screen-' + id));
+  const inApp = APP_SCREENS.includes(id) && (id !== 'legal' || !!state.sessionToken);
+  $('#bottomNav').hidden = !inApp;
+  $('#app').classList.toggle('no-nav', !inApp);
+  document.body.classList.toggle('in-app', inApp);
+  const tab = TAB_OF[id];
+  $$('#bottomNav .nav-item, .sidebar .side-link').forEach(b =>
+    b.classList.toggle('active', b.dataset.nav === tab));
+  window.scrollTo({ top: 0 });
+  if (id === 'notifications' && state.sessionToken) fetchNotifications().catch(() => {});
+  const heading = $('#screen-' + id + ' h1');
+  if (heading) heading.focus({ preventScroll: true });
+}
+function goBack() {
+  const prev = state.history.pop();
+  showScreen(prev || (state.sessionToken ? 'home' : 'welcome'), false);
+}
+document.addEventListener('click', e => {
+  const nav = e.target.closest('[data-nav]');
+  if (nav) { closeSheet(); showScreen(nav.dataset.nav); return; }
+  if (e.target.closest('[data-back]')) { goBack(); return; }
+  const legal = e.target.closest('[data-legal]');
+  if (legal) { openLegal(legal.dataset.legal); return; }
+  const un = e.target.closest('[data-unavailable]');
+  if (un) { toast(un.dataset.unavailable); return; }
+  const eye = e.target.closest('[data-eye]');
+  if (eye) {
+    const input = document.getElementById(eye.dataset.eye);
+    if (input) {
+      input.type = input.type === 'password' ? 'text' : 'password';
+      eye.innerHTML = '<svg class="icon"><use href="#i-eye' + (input.type === 'password' ? '' : '-off') + '"/></svg>';
+      input.focus();
+    }
+  }
+});
+
+/* chips */
+$$('[data-chip-group]').forEach(group => {
+  group.addEventListener('click', e => {
+    const chip = e.target.closest('.chip');
+    if (!chip) return;
+    $$('.chip', group).forEach(c => c.classList.toggle('active', c === chip));
+    if (group.dataset.chipGroup === 'tx-tabs') {
+      const orders = chip.dataset.txTab === 'orders';
+      $('#txEmptyTitle').textContent = orders ? 'لا أوامر بعد' : 'لا معاملات بعد';
+      $('#txEmptyText').textContent = orders
+        ? 'ستظهر هنا أوامرك الفعلية مع الكمية المنفذة والسعر الفعلي وحالة التنفيذ.'
+        : 'ستظهر هنا عملياتك الفعلية مع الرقم والمبلغ والرسوم والشبكة والحالة ورابط مستكشف الشبكة عند توفره.';
+    }
+    if (group.dataset.chipGroup === 'markets' && chip.textContent.trim() !== 'الكل') {
+      toast('الأسعار غير متاحة حاليًا، فلا قائمة لتصفيتها بعد.');
+    }
+  });
+});
+
+/* ---------- toast / sheet ---------- */
+let toastTimer = null;
+function toast(text) {
+  const el = $('#toast');
+  el.textContent = text;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 4200);
+}
+function openSheet() { $('#actionSheet').classList.add('show'); $('#sheetClose').focus(); }
+function closeSheet() { $('#actionSheet').classList.remove('show'); }
+$('#sheetClose').addEventListener('click', closeSheet);
+$('#actionSheet').addEventListener('click', e => { if (e.target.id === 'actionSheet') closeSheet(); });
+$$('[data-sheet-nav]').forEach(b => b.addEventListener('click', () => { closeSheet(); showScreen(b.dataset.sheetNav); }));
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
+
+/* quick actions: execution disabled, explanation + preview navigation */
+$$('[data-quick]').forEach(btn => btn.addEventListener('click', () => {
+  toast('هذا الإجراء معطّل حتى اكتمال ربط مزود الخدمة والتحقق منه. يمكنك معاينة شاشته من القائمة.');
+  openSheet();
+}));
+$('#walletPicker').addEventListener('click', () =>
+  toast('محدد المحفظة سيعمل عند ربط خدمة المحفظة وتوفر حسابات فعلية.'));
+$('#assetWatchBtn').addEventListener('click', () =>
+  toast('قائمة المتابعة ستعمل عند ربط مصدر الأسعار وتسجيل الدخول بحساب حقيقي.'));
+
+/* ---------- preferences (display only, this device) ---------- */
+function loadPrefs() {
+  try {
+    const prefs = JSON.parse(localStorage.getItem('madar_display_prefs') || '{}');
+    state.hideBalances = prefs.hideBalances === true;
+    if (prefs.currency) $('#prefCurrency').value = prefs.currency;
+    if (prefs.notif) $$('[data-notif-pref]').forEach(t => {
+      if (prefs.notif[t.dataset.notifPref] != null) t.checked = prefs.notif[t.dataset.notifPref];
+    });
+  } catch (e) { /* ignore */ }
+  $('#prefHideBalances').checked = state.hideBalances;
+  renderBalance();
+}
+function savePrefs() {
+  const notif = {};
+  $$('[data-notif-pref]').forEach(t => { notif[t.dataset.notifPref] = t.checked; });
+  try {
+    localStorage.setItem('madar_display_prefs', JSON.stringify({
+      hideBalances: state.hideBalances,
+      currency: $('#prefCurrency').value,
+      language: $('#prefLanguage').value,
+      notif
+    }));
+  } catch (e) { /* ignore */ }
+}
+function fmtUsd(v) {
+  const n = Number(v);
+  if (!isFinite(n)) return 'غير متاح';
+  return '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+function renderBalance() {
+  const b = state.balance;
+  const text = state.hideBalances ? '••••••'
+    : (b && b.available ? fmtUsd(b.total_usd) : '$0.00');
+  $('#balanceValue').textContent = text;
+  $$('[data-balance-value]').forEach(el => { el.textContent = text; });
+  const mask = v => state.hideBalances ? '••••••' : v;
+  if (b && b.available) {
+    $('#walletAvailable').textContent = mask(fmtUsd(b.total_available_usd));
+    $('#walletReserved').textContent = mask(fmtUsd(b.total_reserved_usd));
+    $('#walletAssetsCount').textContent = String(b.assets_count || 0);
+    const box = $('#walletAssets');
+    const list = b.balances || [];
+    box.innerHTML = list.length ? list.map(a =>
+      '<div class="kv"><span class="ltr">' + a.asset_symbol + '</span><b class="ltr">' +
+      (state.hideBalances ? '••••••' : (a.total_amount + ' ' + a.asset_symbol +
+        (a.value_usd != null ? ' · ' + fmtUsd(a.value_usd) : ''))) + '</b></div>').join('')
+      : '<div class="empty"><svg class="icon"><use href="#i-coin"/></svg>' +
+        '<b>لا توجد أصول بعد</b><p>أصولك تظهر هنا من قاعدة البيانات عند وجود رصيد فعلي.</p></div>';
+  }
+  $('#balanceEye').innerHTML = '<svg class="icon"><use href="#i-eye' + (state.hideBalances ? '-off' : '') + '"/></svg>';
+}
+/* last known DB balance, shown instantly on open; refreshed silently */
+function balanceOwner() {
+  const p = state.profile;
+  return p ? String(p.user_id || p.email || '') : '';
+}
+function saveBalanceCache(portfolio) {
+  try {
+    if (portfolio && portfolio.available === true)
+      localStorage.setItem('madar_balance_cache', JSON.stringify(
+        { owner: balanceOwner(), portfolio, saved_at: Date.now() }));
+  } catch (e) { /* ignore */ }
+}
+function readBalanceCache() {
+  try {
+    const raw = localStorage.getItem('madar_balance_cache');
+    if (!raw) return null;
+    const c = JSON.parse(raw);
+    if (!c || !c.portfolio || c.portfolio.available !== true) return null;
+    const owner = balanceOwner();
+    if (owner && c.owner && c.owner !== owner) return null;
+    return c.portfolio;
+  } catch (e) { return null; }
+}
+function clearBalanceCache() {
+  try { localStorage.removeItem('madar_balance_cache'); } catch (e) { /* ignore */ }
+}
+function applyPortfolio(portfolio) {
+  if (portfolio && portfolio.available === true) {
+    state.balance = portfolio;
+    state.balanceAvailable = true;
+    saveBalanceCache(portfolio);
+  }
+  /* on failure keep showing last known balance; never blank it */
+  renderBalance();
+}
+$('#balanceEye').addEventListener('click', () => {
+  state.hideBalances = !state.hideBalances;
+  $('#prefHideBalances').checked = state.hideBalances;
+  renderBalance(); savePrefs();
+});
+$('#prefHideBalances').addEventListener('change', e => {
+  state.hideBalances = e.target.checked; renderBalance(); savePrefs();
+});
+$('#prefCurrency').addEventListener('change', () => { savePrefs(); toast('حُفظت عملة العرض على هذا الجهاز.'); });
+$('#prefLanguage').addEventListener('change', savePrefs);
+$$('[data-notif-pref]').forEach(t => t.addEventListener('change', () => { savePrefs(); toast('حُفظت تفضيلات الإشعارات على هذا الجهاز.'); }));
+
+
+/* ---------- forms helpers ---------- */
+function setMsg(id, type, text) {
+  const el = document.getElementById(id);
+  el.className = 'form-msg ' + type;
+  el.textContent = text;
+}
+function clearMsg(id) { const el = document.getElementById(id); el.className = 'form-msg'; el.textContent = ''; }
+function markField(form, name, valid) {
+  const field = form.querySelector('[data-field="' + name + '"]');
+  if (field) field.classList.toggle('invalid', !valid);
+  return valid;
+}
+const validEmail = v => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
+const validCode = v => /^\d{6}$/.test(v.trim());
+function setLoading(btn, loading, label) {
+  btn.disabled = loading;
+  if (loading) { btn.dataset.label = btn.textContent; btn.textContent = 'جارٍ المعالجة…'; }
+  else if (btn.dataset.label) btn.textContent = label || btn.dataset.label;
+}
+
+/* password strength */
+$('#regPassword').addEventListener('input', e => {
+  const v = e.target.value;
+  let score = 0;
+  if (v.length >= 8) score++;
+  if (v.length >= 12) score++;
+  if (/[A-Z]/.test(v) && /[a-z]/.test(v)) score++;
+  if (/\d/.test(v)) score++;
+  if (/[^A-Za-z0-9]/.test(v)) score++;
+  const labels = ['ضعيفة جدًا', 'ضعيفة', 'متوسطة', 'جيدة', 'قوية', 'قوية جدًا'];
+  const colors = ['#E36B7B', '#E36B7B', '#E8A33D', '#E8C33D', '#49C98B', '#49C98B'];
+  $('#strengthBar').style.width = (v ? Math.max(12, score * 20) : 0) + '%';
+  $('#strengthBar').style.background = colors[score];
+  $('#strengthLabel').textContent = 'قوة كلمة المرور: ' + (v ? labels[score] : '—');
+});
+
+/* register: code field inside the same form */
+let regCodeSent = false, regCodeEmail = '', regCountdown = null;
+function validateRegister(form) {
+  const name = $('#regName').value.trim();
+  const email = $('#regEmail').value.trim();
+  const password = $('#regPassword').value;
+  const confirm = $('#regConfirm').value;
+  let ok = true;
+  ok = markField(form, 'full_name', name.length >= 2) && ok;
+  ok = markField(form, 'email', validEmail(email)) && ok;
+  ok = markField(form, 'password', password.length >= 8) && ok;
+  ok = markField(form, 'confirm', confirm === password && confirm.length > 0) && ok;
+  if (!ok) return null;
+  if (!$('#regTerms').checked) {
+    setMsg('registerMsg', 'error', 'يجب الموافقة على شروط الاستخدام وسياسة الخصوصية أولًا.');
+    return null;
+  }
+  return { name, email, password };
+}
+function startCodeCountdown() {
+  const btn = $('#sendCodeBtn'), timer = $('#codeTimer');
+  let left = 30;
+  btn.disabled = true;
+  timer.style.display = 'block';
+  const tick = () => {
+    btn.textContent = 'إعادة الإرسال (' + left + ')';
+    timer.textContent = 'يمكنك إعادة إرسال الرمز بعد ' + left + ' ثانية.';
+    if (left <= 0) {
+      clearInterval(regCountdown);
+      btn.disabled = false;
+      btn.textContent = 'إعادة إرسال الرمز';
+      timer.style.display = 'none';
+      return;
+    }
+    left--;
+  };
+  tick();
+  regCountdown = setInterval(tick, 1000);
+}
+$('#sendCodeBtn').addEventListener('click', async () => {
+  const form = $('#registerForm');
+  clearMsg('registerMsg');
+  const data = validateRegister(form);
+  if (!data) return;
+  const btn = $('#sendCodeBtn');
+  setLoading(btn, true);
+  try {
+    if (regCodeSent && regCodeEmail === data.email) {
+      await api('resendVerification', { email: data.email });
+    } else {
+      await api('register', { full_name: data.name, email: data.email, password: data.password, accept_terms: true });
+    }
+    regCodeSent = true;
+    regCodeEmail = data.email;
+    setMsg('registerMsg', 'success', 'أرسلنا رمز تأكيد إلى بريدك الإلكتروني. أدخله هنا لإتمام إنشاء الحساب. إذا لم تجده في الوارد، تحقق من مجلد غير المرغوب فيها.');
+    $('#regCode').focus();
+    startCodeCountdown();
+  } catch (err) {
+    setMsg('registerMsg', 'error', apiErrorAr(err));
+    btn.disabled = false;
+    btn.textContent = regCodeSent ? 'إعادة إرسال الرمز' : 'إرسال الرمز';
+  } finally {
+    if (btn.dataset.label) delete btn.dataset.label;
+  }
+});
+$('#registerForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const form = e.target;
+  clearMsg('registerMsg');
+  const data = validateRegister(form);
+  if (!data) return;
+  const code = $('#regCode').value.trim();
+  if (!regCodeSent || regCodeEmail !== data.email) {
+    setMsg('registerMsg', 'error', 'اضغط «إرسال الرمز» أولًا ليصلك رمز التأكيد على بريدك.');
+    return;
+  }
+  if (!markField(form, 'code', validCode(code))) return;
+  const btn = $('#registerSubmit');
+  setLoading(btn, true);
+  try {
+    await api('verifyEmail', { email: data.email, code });
+    $('#loginEmail').value = data.email;
+    setMsg('loginMsg', 'success', 'تم إنشاء حسابك وتأكيد بريدك بنجاح. سجّل الدخول الآن.');
+    showScreen('login');
+  } catch (err) {
+    setMsg('registerMsg', 'error', apiErrorAr(err, 'الرمز غير صحيح أو منتهٍ. اطلب رمزًا جديدًا.'));
+  } finally { setLoading(btn, false); }
+});
+
+/* login */
+$('#loginForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const form = e.target;
+  clearMsg('loginMsg');
+  const email = $('#loginEmail').value.trim();
+  const password = $('#loginPassword').value;
+  let ok = true;
+  ok = markField(form, 'email', validEmail(email)) && ok;
+  ok = markField(form, 'password', password.length > 0) && ok;
+  if (!ok) return;
+  const btn = $('#loginSubmit');
+  setLoading(btn, true);
+  try {
+    const data = await api('login', { email, password, device_name: navigator.userAgent.slice(0, 80), device_type: 'web' });
+    onLoggedIn(data.session_token, data.profile);
+    toast('تم تسجيل دخولك بنجاح.');
+    showScreen('home', false);
+    refreshDashboard();
+  } catch (err) {
+    setMsg('loginMsg', 'error', apiErrorAr(err, 'البريد أو كلمة المرور غير صحيحة.'));
+  } finally { setLoading(btn, false); }
+});
+
+/* persistent session: token survives app close/update; cleared only on explicit logout or server-confirmed expiry */
+function saveSessionToken(token) {
+  /* in the Android app the token lives in native app storage, so it
+     survives close/update and origin switch (Pages <-> mirror) */
+  try { if (window.MadarNative) window.MadarNative.setSessionToken(token); } catch (e) { /* ignore */ }
+  try { localStorage.setItem('madar_session', token); } catch (e) { /* ignore */ }
+  try { sessionStorage.removeItem('madar_session'); } catch (e) { /* ignore */ }
+}
+function readSessionToken() {
+  let token = null;
+  try { if (window.MadarNative) token = window.MadarNative.getSessionToken(); } catch (e) { /* ignore */ }
+  if (!token) { try { token = localStorage.getItem('madar_session'); } catch (e) { /* ignore */ } }
+  if (!token) { try { token = sessionStorage.getItem('madar_session'); } catch (e) { /* ignore */ } }
+  if (token) saveSessionToken(token); /* migrate to persistent/native storage */
+  return token;
+}
+function clearSessionToken() {
+  try { if (window.MadarNative) window.MadarNative.clearSessionToken(); } catch (e) { /* ignore */ }
+  try { localStorage.removeItem('madar_session'); } catch (e) { /* ignore */ }
+  try { localStorage.removeItem('madar_profile'); } catch (e) { /* ignore */ }
+  try { sessionStorage.removeItem('madar_session'); } catch (e) { /* ignore */ }
+}
+/* cached profile for instant home render; refreshed from server in background */
+function saveProfileCache(profile) {
+  try { if (profile) localStorage.setItem('madar_profile', JSON.stringify(profile)); } catch (e) { /* ignore */ }
+}
+function readProfileCache() {
+  try { const raw = localStorage.getItem('madar_profile'); return raw ? JSON.parse(raw) : null; } catch (e) { return null; }
+}
+function onLoggedIn(token, profile) {
+  state.sessionToken = token;
+  if (window.__madarToken) registerPushTokenApi(window.__madarToken, 'android').catch(() => {});
+  state.profile = profile || null;
+  saveSessionToken(token);
+  saveProfileCache(state.profile);
+  renderProfile();
+}
+function renderProfile() {
+  const p = state.profile;
+  const name = p && p.full_name ? p.full_name : '—';
+  $('#homeTitle').textContent = name;
+  $('#accountName').textContent = name;
+  $('#accountEmail').textContent = p && p.email ? p.email : 'لا حساب مسجل دخوله حاليًا';
+  $('#profileStatus').textContent = p ? 'حساب مفعّل' : '—';
+  if (p) {
+    $('#profileName').value = p.full_name || '';
+    $('#profileEmail').value = p.email || '';
+  }
+  const initial = (name || 'م').trim().charAt(0) || 'م';
+  $('#homeAvatar').textContent = initial;
+  $('#accountAvatar').textContent = initial;
+  $('#logoutLabel').textContent = 'تسجيل الخروج';
+}
+
+/* forgot / reset */
+$('#forgotForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const form = e.target;
+  clearMsg('forgotMsg');
+  const email = $('#forgotEmail').value.trim();
+  if (!markField(form, 'email', validEmail(email))) return;
+  const btn = $('#forgotSubmit');
+  setLoading(btn, true);
+  try {
+    await api('requestPasswordReset', { email });
+    $('#resetEmail').value = email;
+    setMsg('resetMsg', 'info', 'إذا كان البريد مسجلًا، سيصلك رمز استعادة. أدخله مع كلمة المرور الجديدة.');
+    showScreen('reset-password');
+  } catch (err) {
+    setMsg('forgotMsg', 'error', apiErrorAr(err));
+  } finally { setLoading(btn, false); }
+});
+$('#resetForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const form = e.target;
+  clearMsg('resetMsg');
+  const email = $('#resetEmail').value.trim();
+  const code = $('#resetCode').value.trim();
+  const password = $('#resetPassword').value;
+  const confirm = $('#resetConfirm').value;
+  let ok = true;
+  ok = markField(form, 'email', validEmail(email)) && ok;
+  ok = markField(form, 'code', validCode(code)) && ok;
+  ok = markField(form, 'password', password.length >= 8) && ok;
+  ok = markField(form, 'confirm', confirm === password && confirm.length > 0) && ok;
+  if (!ok) return;
+  const btn = $('#resetSubmit');
+  setLoading(btn, true);
+  try {
+    await api('resetPassword', { email, code, new_password: password });
+    $('#loginEmail').value = email;
+    setMsg('loginMsg', 'success', 'تم تعيين كلمة مرور جديدة. سجّل الدخول بها الآن.');
+    showScreen('login');
+  } catch (err) {
+    setMsg('resetMsg', 'error', apiErrorAr(err, 'الرمز غير صحيح أو منتهٍ. اطلب رمزًا جديدًا.'));
+  } finally { setLoading(btn, false); }
+});
+
+/* profile / change password */
+$('#profileForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const form = e.target;
+  clearMsg('profileMsg');
+  const name = $('#profileName').value.trim();
+  if (!markField(form, 'full_name', name.length >= 2)) return;
+  if (!state.sessionToken) {
+    setMsg('profileMsg', 'error', 'سجّل الدخول أولًا لحفظ معلوماتك.');
+    return;
+  }
+  const btn = $('#profileSubmit');
+  setLoading(btn, true);
+  try {
+    const data = await api('updateProfile', { session_token: state.sessionToken, full_name: name });
+    state.profile = data.profile;
+    renderProfile();
+    setMsg('profileMsg', 'success', 'تم حفظ التغييرات.');
+  } catch (err) { setMsg('profileMsg', 'error', apiErrorAr(err)); }
+  finally { setLoading(btn, false); }
+});
+$('#changePwForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const form = e.target;
+  clearMsg('changePwMsg');
+  const current = $('#currentPassword').value;
+  const next = $('#newPassword').value;
+  const confirm = $('#newPasswordConfirm').value;
+  let ok = true;
+  ok = markField(form, 'current', current.length > 0) && ok;
+  ok = markField(form, 'password', next.length >= 8) && ok;
+  ok = markField(form, 'confirm', confirm === next && confirm.length > 0) && ok;
+  if (!ok) return;
+  if (!state.sessionToken) {
+    setMsg('changePwMsg', 'error', 'تغيير كلمة المرور يتطلب تسجيل الدخول.');
+    return;
+  }
+  const btn = $('#changePwSubmit');
+  setLoading(btn, true);
+  try {
+    await api('changePassword', { session_token: state.sessionToken, current_password: current, new_password: next });
+    form.reset();
+    setMsg('changePwMsg', 'success', 'تم تغيير كلمة المرور بنجاح.');
+  } catch (err) { setMsg('changePwMsg', 'error', apiErrorAr(err, 'كلمة المرور الحالية غير صحيحة.')); }
+  finally { setLoading(btn, false); }
+});
+
+/* logout */
+$('#logoutBtn').addEventListener('click', async () => {
+  if (state.sessionToken) {
+    try { await api('logout', { session_token: state.sessionToken }); } catch (e) { /* local exit still applies */ }
+  }
+  state.sessionToken = null;
+  state.profile = null;
+  state.balance = null;
+  state.balanceAvailable = false;
+  clearBalanceCache();
+  renderBalance();
+  state.history = [];
+  clearSessionToken();
+  renderProfile();
+  showScreen('welcome', false);
+  toast('تم تسجيل الخروج.');
+});
+
+/* dashboard / markets refresh (honest states) */
+let dashboardInFlight = null;
+function refreshDashboard(retry) {
+  if (!state.sessionToken) return Promise.resolve();
+  if (dashboardInFlight) return dashboardInFlight;
+  dashboardInFlight = api('getDashboard', { session_token: state.sessionToken })
+    .then(data => {
+      if (data.profile) { state.profile = data.profile; saveProfileCache(data.profile); renderProfile(); }
+      applyPortfolio(data.portfolio);
+    })
+    .catch(err => {
+      /* silent: last known balance stays on screen; retry once automatically */
+      if (err && (err.code === 'SESSION_EXPIRED' || err.code === 'INVALID_SESSION')) return;
+      if (!retry) setTimeout(() => refreshDashboard(true), 3000);
+    })
+    .finally(() => { dashboardInFlight = null; });
+  return dashboardInFlight;
+}
+$('#dashboardRetry').addEventListener('click', refreshDashboard);
+
+let marketsData = [];
+function fmtPrice(v) {
+  const n = Number(v);
+  if (!isFinite(n)) return 'غير متاح';
+  const d = n >= 100 ? 2 : n >= 1 ? 3 : 6;
+  return '$' + n.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+}
+function fmtChange(v) {
+  const n = Number(v);
+  if (!isFinite(n)) return '';
+  return (n >= 0 ? '+' : '') + n.toFixed(2) + '%';
+}
+function sparkSvg(points, up, uid) {
+  const pts = (points || []).map(Number).filter(isFinite);
+  if (pts.length < 2) return '';
+  const W = 200, H = 48, pad = 4;
+  const min = Math.min.apply(null, pts), max = Math.max.apply(null, pts);
+  const span = (max - min) || Math.abs(max) || 1;
+  const xy = pts.map((v, i) => [ (i / (pts.length - 1)) * W, pad + (1 - (v - min) / span) * (H - pad * 2) ]);
+  let d = 'M' + xy[0][0].toFixed(1) + ',' + xy[0][1].toFixed(1);
+  for (let i = 0; i < xy.length - 1; i++) {
+    const p0 = xy[Math.max(0, i - 1)], p1 = xy[i], p2 = xy[i + 1], p3 = xy[Math.min(xy.length - 1, i + 2)];
+    const c1x = p1[0] + (p2[0] - p0[0]) / 6, c1y = p1[1] + (p2[1] - p0[1]) / 6;
+    const c2x = p2[0] - (p3[0] - p1[0]) / 6, c2y = p2[1] - (p3[1] - p1[1]) / 6;
+    d += ' C' + c1x.toFixed(1) + ',' + c1y.toFixed(1) + ' ' + c2x.toFixed(1) + ',' + c2y.toFixed(1) + ' ' + p2[0].toFixed(1) + ',' + p2[1].toFixed(1);
+  }
+  const col = up ? '#3ED598' : '#F26D7D';
+  const gid = 'spk-' + uid;
+  return '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" aria-hidden="true">' +
+    '<defs><linearGradient id="' + gid + '" x1="0" y1="0" x2="0" y2="1">' +
+    '<stop offset="0" stop-color="' + col + '" stop-opacity=".30"/>' +
+    '<stop offset="1" stop-color="' + col + '" stop-opacity="0"/></linearGradient></defs>' +
+    '<path d="' + d + ' L' + W + ',' + H + ' L0,' + H + ' Z" fill="url(#' + gid + ')" stroke="none"/>' +
+    '<path d="' + d + '" fill="none" stroke="' + col + '" stroke-width="2" stroke-linecap="round" vector-effect="non-scaling-stroke" style="filter:drop-shadow(0 0 4px ' + col + '66)"/></svg>';
+}
+function coinIconHtml(m) {
+  if (m.symbol === 'ETH') return '<span class="m-sym" style="background:rgba(98,126,234,.18);border:none"><svg viewBox="0 0 32 32" width="24" height="24" aria-hidden="true"><circle cx="16" cy="16" r="16" fill="#627EEA"/><path d="M16 5 L23 16.5 L16 20.5 L9 16.5 Z" fill="#fff" opacity=".95"/><path d="M16 22 L23 18.2 L16 27 L9 18.2 Z" fill="#fff" opacity=".75"/></svg></span>';
+  if (m.symbol === 'BTC') return '<span class="m-sym" style="background:rgba(247,147,26,.16);border:none"><svg viewBox="0 0 32 32" width="24" height="24" aria-hidden="true"><circle cx="16" cy="16" r="16" fill="#F7931A"/><text x="16" y="22.5" text-anchor="middle" font-size="17" font-weight="800" fill="#fff" font-family="Arial">\u20bf</text></svg></span>';
+  if (m.symbol === 'SOL') return '<span class="m-sym" style="background:rgba(255,255,255,.07);border:none"><svg viewBox="0 0 32 32" width="24" height="24" aria-hidden="true"><defs><linearGradient id="solG-mkt" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#9945FF"/><stop offset=".5" stop-color="#8752F3"/><stop offset="1" stop-color="#14F195"/></linearGradient></defs><path d="M8 7 L11 4 H27 L24 7 Z" fill="url(#solG-mkt)"/><path d="M8 17.5 L11 14.5 H27 L24 17.5 Z" fill="url(#solG-mkt)"/><path d="M8 28 L11 25 H27 L24 28 Z" fill="url(#solG-mkt)"/></svg></span>';
+  return '<span class="m-sym ltr">' + m.symbol + '</span>';
+}
+function renderMarkets(list) {
+  const box = $('#marketsList');
+  box.innerHTML = '<div class="coins-card">' + list.map(m => {
+    const ch = Number(m.change_24h_percent);
+    return '<div class="mkt-row">' + coinIconHtml(m) +
+      '<span class="m-id"><span class="m-name ltr">' + m.name + '</span><br><span class="m-pair ltr">' + m.symbol + '</span></span>' +
+      '<span class="m-spark" aria-hidden="true">' + sparkSvg(m.sparkline_24h, ch >= 0, 'm-' + m.symbol) + '</span>' +
+      '<span class="m-price"><b class="ltr">' + fmtPrice(m.price) + '</b>' +
+      '<span class="' + (ch >= 0 ? 'mkt-up' : 'mkt-down') + ' ltr">' + (ch >= 0 ? '\u25b2 ' : '\u25bc ') + fmtChange(m.change_24h_percent).replace(/^[+-]/, '') + '</span></span></div>';
+  }).join('') + '</div>';
+}
+function renderHomeCoins() {
+  $$('[data-home-coin]').forEach(row => {
+    const m = marketsData.find(x => x.symbol === row.dataset.homeCoin);
+    if (!m) return;
+    const ch = Number(m.change_24h_percent);
+    const spark = row.querySelector('.c-spark');
+    if (spark) spark.innerHTML = sparkSvg(m.sparkline_24h, ch >= 0, 'h-' + m.symbol);
+    row.querySelector('.c-price').innerHTML =
+      '<b class="ltr">' + fmtPrice(m.price) + '</b><small class="' + (ch >= 0 ? 'mkt-up' : 'mkt-down') + ' ltr">' + (ch >= 0 ? '\u25b2 ' : '\u25bc ') + fmtChange(m.change_24h_percent).replace(/^[+-]/, '') + '</small>';
+  });
+}
+function renderMarketsData(data) {
+  marketsData = data.markets || [];
+  if (!marketsData.length) return false;
+  $('#marketsSource').textContent = data.source || 'Binance'; const as=$('#assetSource'); if(as) as.textContent=data.source||'Binance';
+  const when = data.updated_at ? new Date(data.updated_at) : null;
+  $('#marketsUpdated').textContent = (when ? when.toLocaleTimeString('ar-SY', { hour: '2-digit', minute: '2-digit' }) : '—') +
+    (data.is_stale ? ' (قديمة، تعذر التحديث)' : ''); const au=$('#assetUpdated'); if(au) au.textContent=$('#marketsUpdated').textContent;
+  $('#marketsState').style.display = 'none';
+  renderMarkets(marketsData);
+  renderHomeCoins();
+  return true;
+}
+async function loadMarkets() {
+  try {
+    const cached = JSON.parse(localStorage.getItem('madar_markets_cache') || 'null');
+    if (cached) renderMarketsData(cached);
+  } catch (e) { /* ignore */ }
+  try {
+    const data = await api('getMarkets', {});
+    if (!renderMarketsData(data)) throw new Error('empty');
+    try { localStorage.setItem('madar_markets_cache', JSON.stringify(data)); } catch (e) { /* ignore */ }
+  } catch (err) {
+    if (marketsData.length) return;
+    $('#marketsState').style.display = '';
+    $('#marketsStateTitle').textContent = 'الأسعار غير متاحة حاليًا';
+    $('#marketsStateText').textContent = 'تعذر جلب الأسعار من المصدر، لذلك لا نعرض أي أرقام. أعد المحاولة.';
+  }
+}
+$('#marketsRetry').addEventListener('click', loadMarkets);
+$('#marketSearch').addEventListener('input', e => {
+  const q = e.target.value.trim().toLowerCase();
+  renderMarkets(!q ? marketsData : marketsData.filter(m =>
+    m.symbol.toLowerCase().includes(q) || m.name.toLowerCase().includes(q)));
+});
+$$('[data-chip-group="markets"] .chip').forEach((chip, i) => chip.addEventListener('click', () => {
+  let list = marketsData.slice();
+  if (i === 2) list.sort((a, b) => Number(b.change_24h_percent) - Number(a.change_24h_percent));
+  if (i === 3) list.sort((a, b) => Number(a.change_24h_percent) - Number(b.change_24h_percent));
+  if (i === 1) { toast('المفضلة تظهر هنا بعد إضافتها من الأسواق.'); return; }
+  renderMarkets(list);
+}));
+loadMarkets();
+$('#txSearch').addEventListener('input', e => {
+  if (e.target.value.trim().length === 1) toast('لا معاملات بعد للبحث فيها.');
+});
+['txTypeFilter', 'txStatusFilter'].forEach(id =>
+  document.getElementById(id).addEventListener('change', () => toast('لا معاملات بعد لتصفيتها.')));
+$('#markAllReadBtn').addEventListener('click', async () => {
+  if (!state.sessionToken) return;
+  try { await api('markNotificationsRead', { session_token: state.sessionToken }); }
+  catch (err) { toast(apiErrorAr(err)); }
+});
+
+/* FAQ accordion */
+$$('.faq-q').forEach(btn => btn.addEventListener('click', () => {
+  const item = btn.parentElement;
+  const open = item.classList.toggle('open');
+  btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+}));
+
+/* legal pages: placeholders, clearly not approved documents */
+const LEGAL = {
+  terms: { title: 'شروط الاستخدام', body: '<p><b>النص لم يُوفَّر بعد.</b></p><p>هذا موضع مخصص لشروط استخدام منصة <span class="ltr">Madar</span>، وسيُستبدل بالنص الرسمي المعتمد قبل إطلاق المنصة واستقبال أي مستخدمين أو أموال. لا يُعد هذا النص مستندًا قانونيًا معتمدًا.</p>' },
+  privacy: { title: 'سياسة الخصوصية', body: '<p><b>النص لم يُوفَّر بعد.</b></p><p>هذا موضع مخصص لسياسة خصوصية منصة <span class="ltr">Madar</span>، وسيُستبدل بالنص الرسمي المعتمد الذي يوضح البيانات المجموعة والغرض منها وحقوق المستخدم قبل الإطلاق. لا يُعد هذا النص مستندًا قانونيًا معتمدًا.</p>' },
+  risk: { title: 'الإفصاح عن المخاطر', body: '<p>الاستثمار في الأصول الرقمية ينطوي على مخاطر، وقد تفقد جزءًا من رأس مالك أو كامل قيمته.</p><p><b>النص الكامل لم يُوفَّر بعد.</b> سيُستبدل هذا الموضع بإفصاح المخاطر الرسمي المعتمد قبل إطلاق المنصة. لا يُعد هذا النص مستندًا قانونيًا معتمدًا، ولا توجد أي وعود بالأرباح أو الحماية من الخسارة.</p>' }
+};
+function openLegal(key) {
+  const doc = LEGAL[key] || LEGAL.terms;
+  $('#legalTitle').textContent = doc.title;
+  $('#legalBody').innerHTML = doc.body;
+  showScreen('legal');
+}
+
+
+/* remaining backend actions, used only with a real server session */
+async function fetchProfile() {
+  const data = await api('getProfile', { session_token: state.sessionToken });
+  state.profile = data.profile; renderProfile(); return data.profile;
+}
+function renderNotifications(items) {
+  const card = $('#notifListCard');
+  $('#markAllReadBtn').disabled = !items.length;
+  $('#markAllReadBtn').style.opacity = items.length ? '1' : '.45';
+  if (!items.length) return;
+  card.innerHTML = items.map(n =>
+    '<div class="kv"><span><b style="color:var(--text)">' + escapeHtml_(n.title_ar) + '</b><br>' +
+    escapeHtml_(n.body_ar) + '<br><small>' + escapeHtml_(n.created_at) + '</small></span>' +
+    (n.is_read ? '' : '<span class="status-pill">جديد</span>') + '</div>').join('');
+}
+function escapeHtml_(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, c =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+async function fetchNotifications() {
+  if (!state.sessionToken) return;
+  const data = await api('getNotifications', { session_token: state.sessionToken });
+  renderNotifications(data.notifications || []);
+}
+async function toggleWatchlistApi(symbol) {
+  return api('toggleWatchlist', { session_token: state.sessionToken, asset_symbol: symbol });
+}
+/* Madar app push bridge: native shell passes the FCM token here; it is
+   registered to the signed-in account only. Tap on a notification opens bell. */
+window.__madarPushToken = function (token) {
+  window.__madarToken = token;
+  if (state.sessionToken) registerPushTokenApi(token, 'android').catch(() => {});
+};
+window.__madarOpenBell = function () {
+  if (state.sessionToken) showScreen('notifications');
+};
+async function registerPushTokenApi(pushToken, platform) {
+  return api('registerPushToken', {
+    session_token: state.sessionToken, push_token: pushToken,
+    platform: platform || 'web', device_name: navigator.userAgent.slice(0, 80), language: 'ar'
+  });
+}
+
+/* online / offline */
+function renderOnline() { $('#offlineBanner').classList.toggle('show', !navigator.onLine); }
+window.addEventListener('online', renderOnline);
+window.addEventListener('offline', renderOnline);
+
+/* init: home shows immediately when a session is saved; the server
+   restore runs in the background and never blocks opening */
+(function init() {
+  loadPrefs();
+  renderOnline();
+  /* version at the very bottom of Account: actual app version inside the
+     app (from its user agent), platform version in the browser */
+  (function () {
+    var m = /MadarApp\/([0-9]+\.[0-9]+\.[0-9]+)/.exec(navigator.userAgent);
+    var el = document.getElementById('appVersionLine');
+    if (el) el.innerHTML = '<span class="ltr">Madar v' + (m ? m[1] : '1.0.9') + '</span>';
+  })();
+  const token = readSessionToken();
+  if (token) {
+    state.sessionToken = token;
+    state.profile = readProfileCache();
+    const cachedBalance = readBalanceCache();
+    if (cachedBalance) { state.balance = cachedBalance; state.balanceAvailable = true; }
+    renderBalance();
+    renderProfile();
+    showScreen('home', false);
+  } else {
+    renderProfile();
+  }
+  window.__madarReady = true;
+  const sp = document.getElementById('madar-splash');
+  if (sp && sp.style.display !== 'none') {
+    /* splash keeps its original basic duration (same signed in or out):
+       dots complete their cycle before it fades */
+    const wait = Math.max(0, 1600 - performance.now());
+    setTimeout(() => { sp.classList.add('hide'); setTimeout(() => sp.remove(), 400); }, wait);
+  }
+  if (token && MADAR_API_URL) {
+    api('restoreSession', { session_token: token }).then(data => {
+      onLoggedIn(token, data.profile);
+      if (data.portfolio) applyPortfolio(data.portfolio);
+      else refreshDashboard();
+    }).catch(e => {
+      /* keep the saved account on network failure; clear only if the server says the session is truly invalid/expired */
+      if (e && (e.code === 'SESSION_EXPIRED' || e.code === 'INVALID_SESSION')) {
+        clearBalanceCache();
+        clearSessionToken();
+        state.sessionToken = null;
+        state.profile = null;
+        renderProfile();
+        showScreen('welcome', false);
+      } else {
+        setTimeout(() => refreshDashboard(), 3000);
+      }
+    });
+  }
+})();
+</script>
+<script>(function(){var b=document.getElementById('downloadAppBtn');if(!b)return;if(/Android/i.test(navigator.userAgent)&&!/MadarApp\//.test(navigator.userAgent))b.classList.add('show');b.addEventListener('click',function(e){e.preventDefault();var mirror=b.href,fb=b.getAttribute('data-fallback');var done=false;function go(u){if(!done){done=true;window.location.href=u;}}try{var c=new AbortController();var t=setTimeout(function(){c.abort();go(fb);},5000);fetch(mirror,{method:'HEAD',signal:c.signal}).then(function(r){clearTimeout(t);go(r.ok?mirror:fb);}).catch(function(){clearTimeout(t);go(fb);});}catch(err){go(mirror);}});})();</script>
+</body>
+</html>
