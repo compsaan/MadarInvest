@@ -465,6 +465,23 @@ select.input{appearance:none}
 #screen-welcome .feature-copy b{font-size:11px;line-height:1.4}
 #screen-welcome .feature-copy small{font-size:9.5px;line-height:1.5;margin-top:2px;white-space:nowrap}
 @media(max-width:360px){#screen-welcome .feature{padding-inline:5px}#screen-welcome .feature+.feature{padding-right:5px}#screen-welcome .feature-copy b{font-size:10px}#screen-welcome .feature-copy small{font-size:9px}}
+
+/* madar-ltr-fix-v1: direction follows selected language; Arabic/Urdu unchanged */
+body{text-align:start}
+input,select,textarea{text-align:start}
+#screen-welcome .feature-copy{min-width:0}
+#screen-welcome .feature-copy b,#screen-welcome .feature-copy small{white-space:normal;overflow-wrap:break-word;hyphens:auto;text-wrap:balance}
+html[dir="ltr"] #screen-welcome .welcome{text-align:left}
+html[dir="ltr"] #screen-welcome .welcome-copy,html[dir="ltr"] #screen-welcome .lead{text-align:left}
+html[dir="ltr"] #screen-welcome .brand-caption{direction:ltr;text-align:left}
+html[dir="ltr"] #screen-welcome .welcome-footer{direction:ltr;text-align:left}
+html[dir="ltr"] #screen-welcome .welcome-footer .welcome-copyright{text-align:left}
+html[dir="ltr"] #screen-welcome .welcome-footer div{direction:ltr;justify-content:flex-end}
+html[dir="ltr"] #screen-welcome .welcome-language{direction:ltr}
+html[dir="ltr"] #screen-welcome .feature+.feature{border-right:0;border-left:1px solid var(--welcome-line);padding-right:5px;padding-left:5px}
+html[dir="ltr"] #screen-welcome .btn-primary .icon{left:auto;right:19px;transform:scaleX(-1)}
+html[dir="ltr"] #screen-welcome .link-btn span{display:inline-block;transform:scaleX(-1)}
+html[dir="ltr"] .back-btn .icon,html[dir="ltr"] .menu-item .chev{transform:none}
 </style>
 </head>
 <body>
