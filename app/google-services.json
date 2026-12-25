@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "895591761026",
+    "project_id": "madar-invest",
+    "storage_bucket": "madar-invest.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:895591761026:android:b173d42ad86277c41fe09b",
+        "android_client_info": {
+          "package_name": "com.compsaan.madar"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCbEexWCcgr-V9GDZ9bq7J3Lf2GlGVGZ24"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

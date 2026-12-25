@@ -1,0 +1,750 @@
+package com.compsaan.madar
+
+import android.annotation.SuppressLint
+import android.app.DownloadManager
+import android.content.Context
+import android.content.Intent
+import android.graphics.Color
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.Uri
+import android.os.Bundle
+import android.os.Environment
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.webkit.CookieManager
+import android.webkit.JavascriptInterface
+import android.webkit.URLUtil
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.animation.ObjectAnimator
+import android.animation.PropertyValuesHolder
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.os.Handler
+import android.os.Looper
+import android.view.animation.AccelerateDecelerateInterpolator
+import android.widget.Button
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.ProgressBar
+import android.widget.Toast
+import android.content.res.ColorStateList
+import androidx.core.content.FileProvider
+import org.json.JSONObject
+import java.io.File
+import java.io.FileOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.content.ContextCompat
+import com.google.firebase.FirebaseApp
+import com.google.firebase.messaging.FirebaseMessaging
+
+class MainActivity : ComponentActivity() {
+
+    private lateinit var webView: WebView
+    private lateinit var offlineView: LinearLayout
+    private lateinit var splashView: LinearLayout
+    private lateinit var updateView: LinearLayout
+    private lateinit var updateVersionText: TextView
+    private lateinit var updateStatusText: TextView
+    private lateinit var updateProgress: ProgressBar
+    private lateinit var updateButton: Button
+    private var updateChecked = false
+    private var updateDownloading = false
+    private var latestVersion = ""
+    private var mirrorApkUrl = ""
+    private var githubApkUrl = ""
+    private var downloadedApk: File? = null
+    private var splashHidden = false
+    private var splashHideRequested = false
+    private var splashShownAt = 0L
+    private val splashHandler = Handler(Looper.getMainLooper())
+    private var pageLoaded = false
+    private var triedMirror = false
+    private var lastBackPress = 0L
+    private var fileCallback: ValueCallback<Array<Uri>>? = null
+    private var openBellOnLoad = false
+
+    private val filePicker = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val uris = WebChromeClient.FileChooserParams.parseResult(result.resultCode, result.data)
+        fileCallback?.onReceiveValue(uris)
+        fileCallback = null
+    }
+
+    private val networkCallback = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) {
+            runOnUiThread {
+                if (updateView.visibility != View.VISIBLE) offlineView.visibility = View.GONE
+                if (!pageLoaded && updateView.visibility != View.VISIBLE) loadPlatform()
+                checkForUpdate()
+            }
+        }
+        override fun onLost(network: Network) {
+            runOnUiThread { if (!hasConnection()) { hideSplash(); offlineView.visibility = View.VISIBLE } }
+        }
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        // Madar notifications: channel in Madar identity, native permission
+        // dialog on first open (before login), token fetched when Firebase
+        // config is present. All guarded so the app runs before setup ends.
+        MadarMessagingService.ensureChannel(this)
+        requestNotificationPermission()
+        openBellOnLoad = intent?.getBooleanExtra(MadarMessagingService.EXTRA_OPEN_BELL, false) == true
+        fetchPushToken()
+
+        webView = WebView(this).apply {
+            setBackgroundColor(Color.BLACK)
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            settings.apply {
+                javaScriptEnabled = true
+                domStorageEnabled = true
+                databaseEnabled = true
+                mediaPlaybackRequiresUserGesture = false
+                mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                // Cache restored for instant open; session token lives in
+                // native storage, so cached code can no longer lose the
+                // account. Background check below refreshes stale platform.
+                cacheMode = WebSettings.LOAD_DEFAULT
+                userAgentString = userAgentString + " MadarApp/" + BuildConfig.VERSION_NAME
+            }
+            webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                    val url = request.url.toString()
+                    if (url.startsWith(PRIMARY_URL) || url.startsWith(MIRROR_URL) ||
+                        url.contains("script.google.com") || url.contains("googleapis.com")
+                    ) return false
+                    return try {
+                        startActivity(Intent(Intent.ACTION_VIEW, request.url)); true
+                    } catch (e: Exception) { true }
+                }
+
+                override fun onPageFinished(view: WebView, url: String) {
+                    pageLoaded = true
+                    offlineView.visibility = View.GONE
+                    view.evaluateJavascript(BACK_BRIDGE_JS, null)
+                    injectPushToken()
+                    if (openBellOnLoad) { openBellOnLoad = false; openBell() }
+                    waitForPlatformReady(view, 0)
+                }
+
+                override fun onReceivedError(
+                    view: WebView, request: WebResourceRequest, error: WebResourceError
+                ) {
+                    if (!request.isForMainFrame) return
+                    if (!triedMirror) {
+                        triedMirror = true
+                        view.loadUrl(MIRROR_URL)
+                    } else if (!hasConnection()) {
+                        hideSplash()
+                        offlineView.visibility = View.VISIBLE
+                    }
+                }
+            }
+            webChromeClient = object : WebChromeClient() {
+                override fun onShowFileChooser(
+                    view: WebView,
+                    callback: ValueCallback<Array<Uri>>,
+                    params: FileChooserParams
+                ): Boolean {
+                    fileCallback?.onReceiveValue(null)
+                    fileCallback = callback
+                    return try {
+                        filePicker.launch(params.createIntent()); true
+                    } catch (e: Exception) {
+                        fileCallback = null; false
+                    }
+                }
+            }
+            setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
+                try {
+                    val request = DownloadManager.Request(Uri.parse(url)).apply {
+                        setMimeType(mimeType)
+                        addRequestHeader("User-Agent", userAgent)
+                        addRequestHeader("Cookie", CookieManager.getInstance().getCookie(url) ?: "")
+                        setTitle(URLUtil.guessFileName(url, contentDisposition, mimeType))
+                        setNotificationVisibility(
+                            DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED
+                        )
+                        setDestinationInExternalPublicDir(
+                            Environment.DIRECTORY_DOWNLOADS,
+                            URLUtil.guessFileName(url, contentDisposition, mimeType)
+                        )
+                    }
+                    (getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
+                    Toast.makeText(this@MainActivity, "بدأ التحميل", Toast.LENGTH_SHORT).show()
+                } catch (e: Exception) {
+                    Toast.makeText(this@MainActivity, "تعذر بدء التحميل", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+        CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true)
+        webView.addJavascriptInterface(SessionBridge(this), "MadarNative")
+
+        offlineView = buildOfflineView()
+        splashView = buildSplashView()
+        splashShownAt = System.currentTimeMillis()
+        updateView = buildUpdateView()
+
+        val root = FrameLayout(this).apply {
+            setBackgroundColor(Color.BLACK)
+            addView(webView)
+            addView(offlineView)
+            addView(splashView)
+            addView(updateView)
+        }
+        setContentView(root)
+
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() = handleBack()
+        })
+
+        val cm = getSystemService(ConnectivityManager::class.java)
+        cm.registerDefaultNetworkCallback(networkCallback)
+
+        if (savedInstanceState != null) {
+            webView.restoreState(savedInstanceState)
+            pageLoaded = true
+            hideSplash()
+        } else if (hasConnection()) {
+            loadPlatform()
+        } else {
+            hideSplash()
+            offlineView.visibility = View.VISIBLE
+        }
+        if (hasConnection()) checkForUpdate()
+    }
+
+
+    // Approved splash model: sharp black, logo, "Madar", three yellow dots. No glow.
+    private fun buildSplashView(): LinearLayout {
+        val density = resources.displayMetrics.density
+        fun dp(v: Int) = (v * density).toInt()
+        val logo = ImageView(this).apply {
+            setImageResource(R.mipmap.ic_launcher)
+            layoutParams = LinearLayout.LayoutParams(dp(132), dp(132))
+        }
+        val name = TextView(this).apply {
+            text = "Madar"
+            setTextColor(Color.WHITE)
+            textSize = 34f
+            typeface = Typeface.DEFAULT_BOLD
+            letterSpacing = 0.015f
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(18) }
+        }
+        val dots = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
+            clipChildren = false
+            clipToPadding = false
+            setPadding(dp(4), dp(8), dp(4), dp(8))
+            elevation = dp(4).toFloat()
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(16) }
+        }
+        for (i in 0 until 3) {
+            val dot = View(this).apply {
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(Color.rgb(255, 184, 0))
+                }
+                layoutParams = LinearLayout.LayoutParams(dp(9), dp(9)).apply {
+                    if (i > 0) marginStart = dp(9)
+                }
+            }
+            dots.addView(dot)
+            ObjectAnimator.ofPropertyValuesHolder(
+                dot,
+                PropertyValuesHolder.ofFloat(View.ALPHA, 0.25f, 1f, 0.25f),
+                PropertyValuesHolder.ofFloat(View.TRANSLATION_Y, 0f, -dp(5).toFloat(), 0f)
+            ).apply {
+                duration = 1100
+                startDelay = i * 180L
+                repeatCount = ObjectAnimator.INFINITE
+                interpolator = AccelerateDecelerateInterpolator()
+                start()
+            }
+        }
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setBackgroundColor(Color.BLACK)
+            clipChildren = false
+            clipToPadding = false
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            addView(logo); addView(name); addView(dots)
+        }
+    }
+
+    // Splash keeps its original basic duration: logo, Madar and the three
+    // dots complete their cycle leisurely, the SAME minimum whether the
+    // user is signed in or signed out. Faster opening must not cut it.
+    private fun hideSplash() {
+        if (splashHidden || splashHideRequested) return
+        splashHideRequested = true
+        val elapsed = System.currentTimeMillis() - splashShownAt
+        val remaining = (1600L - elapsed).coerceAtLeast(0L)
+        splashHandler.postDelayed({
+            splashHidden = true
+            splashHandler.removeCallbacksAndMessages(null)
+            if (::splashView.isInitialized) {
+                splashView.animate().alpha(0f).setDuration(300).withEndAction {
+                    splashView.visibility = View.GONE
+                }.start()
+            }
+        }, remaining)
+    }
+
+    // Keep the one native splash until the platform itself is ready
+    // (session restored), so a signed-in user never sees a welcome flash.
+    private fun waitForPlatformReady(view: WebView, attempt: Int) {
+        if (splashHidden) return
+        if (attempt > 40) { hideSplash(); return }
+        view.evaluateJavascript("window.__madarReady ? 'yes' : 'no'") { result ->
+            if (result != null && result.contains("yes")) {
+                hideSplash()
+            } else {
+                splashHandler.postDelayed({ waitForPlatformReady(view, attempt + 1) }, 100)
+            }
+        }
+    }
+
+    private fun buildOfflineView(): LinearLayout {
+        val density = resources.displayMetrics.density
+        fun dp(v: Int) = (v * density).toInt()
+        val title = TextView(this).apply {
+            text = "لا يوجد اتصال بالإنترنت"
+            setTextColor(Color.WHITE); textSize = 20f; gravity = Gravity.CENTER
+        }
+        val body = TextView(this).apply {
+            text = "تحقق من اتصالك ثم حاول مرة أخرى."
+            setTextColor(Color.rgb(163, 163, 163)); textSize = 15f; gravity = Gravity.CENTER
+            setPadding(0, dp(10), 0, dp(24))
+        }
+        val retry = Button(this).apply {
+            text = "إعادة المحاولة"
+            setTextColor(Color.BLACK)
+            setBackgroundColor(Color.rgb(255, 184, 0))
+            setPadding(dp(36), dp(12), dp(36), dp(12))
+            setOnClickListener {
+                if (hasConnection()) {
+                    offlineView.visibility = View.GONE
+                    triedMirror = false
+                    loadPlatform()
+                } else {
+                    Toast.makeText(this@MainActivity, "لا يوجد اتصال بعد", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setBackgroundColor(Color.BLACK)
+            setPadding(dp(32), dp(32), dp(32), dp(32))
+            visibility = View.GONE
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            addView(title); addView(body); addView(retry)
+        }
+    }
+
+
+    // Forced update screen: Madar identity, compact, only "update now".
+    // No close, no remind-later, back does not bypass.
+    private fun buildUpdateView(): LinearLayout {
+        val density = resources.displayMetrics.density
+        fun dp(v: Int) = (v * density).toInt()
+        val yellow = Color.rgb(255, 184, 0)
+        val logo = ImageView(this).apply {
+            setImageResource(R.mipmap.ic_launcher)
+            layoutParams = LinearLayout.LayoutParams(dp(104), dp(104))
+        }
+        val name = TextView(this).apply {
+            text = "Madar"
+            setTextColor(Color.WHITE); textSize = 28f
+            typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(14) }
+        }
+        val title = TextView(this).apply {
+            text = "يتوفر تحديث جديد"
+            setTextColor(Color.WHITE); textSize = 22f
+            typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(30) }
+        }
+        updateVersionText = TextView(this).apply {
+            setTextColor(yellow); textSize = 15f; gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(8) }
+        }
+        val body = TextView(this).apply {
+            text = "حدّث التطبيق للمتابعة"
+            setTextColor(Color.rgb(163, 163, 163)); textSize = 15f; gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(8) }
+        }
+        updateProgress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100; progress = 0
+            progressTintList = ColorStateList.valueOf(yellow)
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(dp(240), ViewGroup.LayoutParams.WRAP_CONTENT)
+                .apply { topMargin = dp(26) }
+        }
+        updateStatusText = TextView(this).apply {
+            setTextColor(Color.rgb(163, 163, 163)); textSize = 14f; gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(12) }
+        }
+        updateButton = Button(this).apply {
+            text = "تحديث الآن"
+            setTextColor(Color.BLACK); textSize = 17f
+            typeface = Typeface.DEFAULT_BOLD
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(14).toFloat()
+                setColor(yellow)
+            }
+            layoutParams = LinearLayout.LayoutParams(dp(240), dp(54))
+                .apply { topMargin = dp(26) }
+            setOnClickListener { downloadUpdate() }
+        }
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setBackgroundColor(Color.BLACK)
+            setPadding(dp(32), dp(32), dp(32), dp(32))
+            visibility = View.GONE
+            isClickable = true
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            addView(logo); addView(name); addView(title); addView(updateVersionText)
+            addView(body); addView(updateProgress); addView(updateStatusText); addView(updateButton)
+        }
+    }
+
+    private fun compareVersions(a: String, b: String): Int {
+        val pa = a.split("."); val pb = b.split(".")
+        for (i in 0 until maxOf(pa.size, pb.size)) {
+            val va = pa.getOrNull(i)?.toIntOrNull() ?: 0
+            val vb = pb.getOrNull(i)?.toIntOrNull() ?: 0
+            if (va != vb) return va - vb
+        }
+        return 0
+    }
+
+    // If the check fails or the device is offline, the app opens normally.
+    private fun checkForUpdate() {
+        if (updateChecked || !::updateView.isInitialized) return
+        updateChecked = true
+        Thread {
+            var info: JSONObject? = null
+            for (url in VERSION_URLS) {
+                try {
+                    val conn = URL(url + "?t=" + System.currentTimeMillis())
+                        .openConnection() as HttpURLConnection
+                    conn.connectTimeout = 4000; conn.readTimeout = 4000
+                    conn.setRequestProperty("Cache-Control", "no-cache")
+                    if (conn.responseCode == 200) {
+                        info = JSONObject(conn.inputStream.bufferedReader().readText())
+                        break
+                    }
+                } catch (e: Exception) { /* try next source */ }
+            }
+            val json = info ?: return@Thread
+            val latest = json.optString("version")
+            if (latest.isEmpty()) return@Thread
+            if (compareVersions(latest, BuildConfig.VERSION_NAME) > 0) {
+                latestVersion = latest
+                mirrorApkUrl = json.optString("mirrorUrl")
+                githubApkUrl = json.optString("githubUrl")
+                runOnUiThread {
+                    hideSplash()
+                    offlineView.visibility = View.GONE
+                    updateVersionText.text = "الإصدار " + latest
+                    updateView.visibility = View.VISIBLE
+                    updateView.bringToFront()
+                }
+            }
+        }.start()
+    }
+
+    private fun downloadUpdate() {
+        downloadedApk?.let { installApk(it); return }
+        if (updateDownloading) return
+        updateDownloading = true
+        updateButton.isEnabled = false
+        updateButton.text = "جارٍ التنزيل…"
+        updateStatusText.text = ""
+        updateProgress.visibility = View.VISIBLE
+        updateProgress.progress = 0
+        Thread {
+            val urls = listOf(mirrorApkUrl, githubApkUrl).filter { it.isNotEmpty() }
+            var done: File? = null
+            for (url in urls) {
+                try {
+                    val dir = File(cacheDir, "updates").apply { mkdirs() }
+                    val part = File(dir, "Madar-v" + latestVersion + ".apk.part")
+                    val target = File(dir, "Madar-v" + latestVersion + ".apk")
+                    val conn = URL(url).openConnection() as HttpURLConnection
+                    conn.connectTimeout = 10000; conn.readTimeout = 30000
+                    conn.instanceFollowRedirects = true
+                    if (conn.responseCode != 200) continue
+                    val total = conn.contentLengthLong
+                    var read = 0L; var lastPct = -1
+                    conn.inputStream.use { input ->
+                        FileOutputStream(part).use { out ->
+                            val buf = ByteArray(64 * 1024)
+                            while (true) {
+                                val n = input.read(buf)
+                                if (n < 0) break
+                                out.write(buf, 0, n); read += n
+                                if (total > 0) {
+                                    val pct = (read * 100 / total).toInt()
+                                    if (pct != lastPct) {
+                                        lastPct = pct
+                                        runOnUiThread {
+                                            updateProgress.progress = pct
+                                            updateStatusText.text = "جارٍ التنزيل " + pct + "%"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (total > 0 && read != total) continue
+                    if (target.exists()) target.delete()
+                    if (part.renameTo(target)) { done = target; break }
+                } catch (e: Exception) { /* try fallback */ }
+            }
+            updateDownloading = false
+            runOnUiThread {
+                updateButton.isEnabled = true
+                if (done != null) {
+                    downloadedApk = done
+                    updateProgress.progress = 100
+                    updateStatusText.text = "اكتمل التنزيل"
+                    updateButton.text = "تثبيت الآن"
+                    installApk(done)
+                } else {
+                    updateProgress.visibility = View.GONE
+                    updateStatusText.text = "تعذر التنزيل، تحقق من الاتصال وحاول مرة أخرى"
+                    updateButton.text = "إعادة المحاولة"
+                }
+            }
+        }.start()
+    }
+
+    private fun installApk(file: File) {
+        try {
+            val uri = FileProvider.getUriForFile(this, packageName + ".fileprovider", file)
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(intent)
+        } catch (e: Exception) {
+            updateStatusText.text = "تعذر فتح التثبيت، حاول مرة أخرى"
+        }
+    }
+
+    private fun requestNotificationPermission() {
+        if (Build.VERSION.SDK_INT < 33) return
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+            == PackageManager.PERMISSION_GRANTED) return
+        requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1001)
+    }
+
+    private fun fetchPushToken() {
+        try {
+            if (FirebaseApp.getApps(this).isEmpty()) return // config not added yet
+            FirebaseMessaging.getInstance().token.addOnCompleteListener { task ->
+                if (task.isSuccessful && !task.result.isNullOrEmpty()) {
+                    pendingPushToken = task.result
+                    injectPushToken()
+                }
+            }
+        } catch (e: Exception) { /* push not configured yet */ }
+    }
+
+    private fun injectPushToken() {
+        val token = pendingPushToken ?: MadarMessagingService.savedToken(this) ?: return
+        if (!::webView.isInitialized) return
+        webView.evaluateJavascript(
+            "window.__madarPushToken && window.__madarPushToken(" +
+                org.json.JSONObject.quote(token) + ")", null
+        )
+    }
+
+    private fun openBell() {
+        if (!::webView.isInitialized) return
+        webView.evaluateJavascript(
+            "window.__madarOpenBell && window.__madarOpenBell()", null
+        )
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.getBooleanExtra(MadarMessagingService.EXTRA_OPEN_BELL, false)) openBell()
+    }
+
+    private fun loadPlatform() {
+        triedMirror = false
+        webView.loadUrl(PRIMARY_URL)
+        checkPlatformUpdateInBackground()
+    }
+
+    private var platformUpdateChecked = false
+
+    // Non-blocking: if the published platform changed since last launch,
+    // clear the WebView cache and reload once so fixes arrive promptly
+    // without slowing the normal cached open.
+    private fun checkPlatformUpdateInBackground() {
+        if (platformUpdateChecked) return
+        platformUpdateChecked = true
+        Thread {
+            try {
+                val conn = URL(PRIMARY_URL).openConnection() as HttpURLConnection
+                conn.requestMethod = "HEAD"
+                conn.connectTimeout = 4000; conn.readTimeout = 4000
+                conn.setRequestProperty("Cache-Control", "no-cache")
+                if (conn.responseCode != 200) return@Thread
+                val stamp = conn.getHeaderField("ETag")
+                    ?: conn.getHeaderField("Last-Modified") ?: return@Thread
+                val prefs = getSharedPreferences("madar_platform_store", Context.MODE_PRIVATE)
+                val known = prefs.getString("platform_stamp", null)
+                if (known == stamp) return@Thread
+                prefs.edit().putString("platform_stamp", stamp).apply()
+                if (known != null) {
+                    runOnUiThread {
+                        if (updateView.visibility != View.VISIBLE) {
+                            webView.clearCache(true)
+                            webView.reload()
+                        }
+                    }
+                }
+            } catch (e: Exception) { /* offline/slow: keep cached platform */ }
+        }.start()
+    }
+
+    private fun hasConnection(): Boolean {
+        val cm = getSystemService(ConnectivityManager::class.java)
+        val network = cm.activeNetwork ?: return false
+        val caps = cm.getNetworkCapabilities(network) ?: return false
+        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    }
+
+    private fun handleBack() {
+        // Forced update: back never bypasses the update screen.
+        if (::updateView.isInitialized && updateView.visibility == View.VISIBLE) return
+        if (offlineView.visibility == View.VISIBLE) { confirmExit(); return }
+        webView.evaluateJavascript("window.__madarBack ? window.__madarBack() : 'root'") { result ->
+            if (result == null || result.contains("root")) confirmExit()
+        }
+    }
+
+    private fun confirmExit() {
+        val now = System.currentTimeMillis()
+        if (now - lastBackPress < 2000) {
+            finish()
+        } else {
+            lastBackPress = now
+            Toast.makeText(this, "اضغط مرة أخرى للخروج", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        webView.saveState(outState)
+    }
+
+    override fun onDestroy() {
+        try {
+            getSystemService(ConnectivityManager::class.java)
+                .unregisterNetworkCallback(networkCallback)
+        } catch (e: Exception) { /* already unregistered */ }
+        webView.destroy()
+        super.onDestroy()
+    }
+
+    // Native session storage: token in app SharedPreferences, independent
+    // of WebView origin (Pages vs mirror) and cache. Cleared only by the
+    // platform on explicit logout / server-confirmed expiry.
+    class SessionBridge(private val ctx: Context) {
+        private fun prefs() = ctx.getSharedPreferences("madar_session_store", Context.MODE_PRIVATE)
+        @JavascriptInterface fun getSessionToken(): String = prefs().getString("token", "") ?: ""
+        @JavascriptInterface fun setSessionToken(token: String) {
+            prefs().edit().putString("token", token).apply()
+        }
+        @JavascriptInterface fun clearSessionToken() {
+            prefs().edit().remove("token").apply()
+        }
+    }
+
+    companion object {
+        @Volatile var pendingPushToken: String? = null
+        private const val PRIMARY_URL = "https://compsaan.github.io/MadarInvest/"
+        private const val MIRROR_URL =
+            "https://cdn.jsdelivr.net/gh/compsaan/MadarInvest@main/index.html"
+        private val VERSION_URLS = listOf(
+            "https://compsaan.github.io/MadarInvest/app-version.json",
+            "https://cdn.jsdelivr.net/gh/compsaan/MadarInvest@main/app-version.json",
+            "https://raw.githubusercontent.com/compsaan/MadarInvest/main/app-version.json"
+        )
+
+        // Delegates phone back to the platform's own navigation (one back system):
+        // open sheet first, then platform history, root only at welcome/home.
+        private const val BACK_BRIDGE_JS = """
+            window.__madarBack = function() {
+              try {
+                var sheet = document.getElementById('actionSheet');
+                if (sheet && sheet.classList.contains('show')) { closeSheet(); return 'handled'; }
+                if (typeof state !== 'undefined' && state.history && state.history.length > 0) {
+                  goBack(); return 'handled';
+                }
+                var screen = (typeof state !== 'undefined' && state.screen) || 'welcome';
+                if (screen !== 'welcome' && screen !== 'home') { goBack(); return 'handled'; }
+              } catch (e) {}
+              return 'root';
+            };
+        """
+    }
+}
