@@ -79,7 +79,10 @@ class MainActivity : ComponentActivity() {
     private lateinit var updateVersionText: TextView
     private lateinit var updateStatusText: TextView
     private lateinit var updateProgress: ProgressBar
-    private lateinit var updateButton: Button
+    private lateinit var updateButton: FrameLayout
+    private lateinit var updateButtonText: TextView
+    private lateinit var updateLoadingLines: LinearLayout
+    private val updateLoadingAnimators = mutableListOf<ObjectAnimator>()
     private var updateChecked = false
     private var updateDownloading = false
     private var latestVersion = ""
@@ -459,17 +462,65 @@ class MainActivity : ComponentActivity() {
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
             ).apply { topMargin = dp(12) }
         }
-        updateButton = Button(this).apply {
+        updateButtonText = TextView(this).apply {
             text = "تحديث الآن"
             setTextColor(Color.BLACK); textSize = 17f
-            typeface = Typeface.DEFAULT_BOLD
+            typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER
+        }
+        // Approved Madar loading indicator: three close thin vertical
+        // lines (2dp wide, 4dp gap, 18dp tall) lengthening/shortening
+        // in alternation — same style as the web .madar-loading-lines.
+        updateLoadingLines = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(20)
+            ).apply { marginStart = dp(10) }
+            repeat(3) { index ->
+                val line = View(this@MainActivity).apply {
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.RECTANGLE
+                        cornerRadius = dp(2).toFloat()
+                        setColor(Color.BLACK)
+                    }
+                    layoutParams = LinearLayout.LayoutParams(dp(2), dp(18)).apply {
+                        if (index > 0) marginStart = dp(4)
+                    }
+                }
+                addView(line)
+                updateLoadingAnimators.add(
+                    ObjectAnimator.ofFloat(line, View.SCALE_Y, 0.35f, 1f).apply {
+                        duration = 360
+                        startDelay = index * 120L
+                        repeatCount = ObjectAnimator.INFINITE
+                        repeatMode = ObjectAnimator.REVERSE
+                        interpolator = AccelerateDecelerateInterpolator()
+                    }
+                )
+            }
+        }
+        val updateButtonContent = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            isClickable = false; isFocusable = false
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            addView(updateButtonText); addView(updateLoadingLines)
+        }
+        updateButton = FrameLayout(this).apply {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = dp(14).toFloat()
                 setColor(yellow)
             }
+            isClickable = true; isFocusable = true
             layoutParams = LinearLayout.LayoutParams(dp(240), dp(54))
                 .apply { topMargin = dp(26) }
+            addView(updateButtonContent)
             setOnClickListener { downloadUpdate() }
         }
         return LinearLayout(this).apply {
@@ -533,12 +584,21 @@ class MainActivity : ComponentActivity() {
         }.start()
     }
 
+    private fun setUpdateLoading(loading: Boolean) {
+        updateLoadingLines.visibility = if (loading) View.VISIBLE else View.GONE
+        updateLoadingAnimators.forEach { animator ->
+            if (loading) { if (!animator.isStarted) animator.start() }
+            else animator.cancel()
+        }
+    }
+
     private fun downloadUpdate() {
         downloadedApk?.let { installApk(it); return }
         if (updateDownloading) return
         updateDownloading = true
         updateButton.isEnabled = false
-        updateButton.text = "جارٍ التنزيل…"
+        updateButtonText.text = "جارٍ التنزيل…"
+        setUpdateLoading(true)
         updateStatusText.text = ""
         updateProgress.visibility = View.VISIBLE
         updateProgress.progress = 0
@@ -584,16 +644,17 @@ class MainActivity : ComponentActivity() {
             updateDownloading = false
             runOnUiThread {
                 updateButton.isEnabled = true
+                setUpdateLoading(false)
                 if (done != null) {
                     downloadedApk = done
                     updateProgress.progress = 100
                     updateStatusText.text = "اكتمل التنزيل"
-                    updateButton.text = "تثبيت الآن"
+                    updateButtonText.text = "تثبيت الآن"
                     installApk(done)
                 } else {
                     updateProgress.visibility = View.GONE
                     updateStatusText.text = "تعذر التنزيل، تحقق من الاتصال وحاول مرة أخرى"
-                    updateButton.text = "إعادة المحاولة"
+                    updateButtonText.text = "إعادة المحاولة"
                 }
             }
         }.start()
