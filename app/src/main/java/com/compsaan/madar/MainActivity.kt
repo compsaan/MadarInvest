@@ -710,6 +710,7 @@ class MainActivity : ComponentActivity() {
     // platform on explicit logout / server-confirmed expiry.
     class SessionBridge(private val ctx: Context) {
         private fun prefs() = ctx.getSharedPreferences("madar_session_store", Context.MODE_PRIVATE)
+        @JavascriptInterface fun getDeviceId(): String { val p=ctx.getSharedPreferences("madar_device_store", Context.MODE_PRIVATE); var id=p.getString("device_id","") ?: ""; if(id.isEmpty()){ id=java.util.UUID.randomUUID().toString(); p.edit().putString("device_id",id).apply() }; return id }
         @JavascriptInterface fun getSessionToken(): String = prefs().getString("token", "") ?: ""
         @JavascriptInterface fun setSessionToken(token: String) {
             prefs().edit().putString("token", token).apply()
