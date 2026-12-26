@@ -980,7 +980,6 @@ html[dir="ltr"] #screen-auth-password #authPasswordSubmit .login-arrow{transform
     </div>
     <div class="resend-row"><span>لم يصل الرمز؟</span><button type="button" class="link-btn" id="authResendBtn">إعادة الإرسال بعد 1:00</button></div>
     <button class="btn btn-primary" type="submit" id="authCodeSubmit"><span>متابعة</span><svg class="icon login-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5"/><path d="m11 6-6 6 6 6"/></svg></button>
-    <button type="button" class="code-change-email" id="authChangeEmailBtn">تغيير البريد الإلكتروني</button>
   </form>
 </section>
 
@@ -2313,15 +2312,6 @@ $('#authResendBtn').addEventListener('click', async () => {
     else if (err && err.code === 'TOO_MANY_CODE_REQUESTS') { btn.disabled = true; btn.textContent = 'إعادة الإرسال'; }
     else { btn.disabled = false; btn.textContent = 'إعادة الإرسال'; }
   }
-});
-$('#authChangeEmailBtn').addEventListener('click', () => {
-  clearInterval(authCountdown);
-  pendingAuth.email = '';
-  pendingAuth.setupToken = '';
-  authCodeAutoSubmitted = '';
-  clearMsg('authCodeMsg');
-  showScreen('welcome');
-  setTimeout(() => $('#welcomeEmail').focus(), 60);
 });
 $('#authCodeForm').addEventListener('submit', async e => {
   e.preventDefault();
