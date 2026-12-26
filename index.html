@@ -1321,6 +1321,28 @@ body:has(#screen-home.active) #bottomNav .nav-item.active .nav-center{box-shadow
 #screen-home button.coin-row{width:100%;background:none;border:0;border-bottom:1px solid var(--home-line);color:inherit;font:inherit;text-align:start;cursor:pointer}
 #screen-home .home-rates-source{color:#77746B;font-size:10px;margin:-4px 0 8px}
 html[dir="ltr"] #screen-home .home-referral-copy,html[dir="ltr"] #screen-asset-details .asset-stats{direction:ltr}
+
+/* madar-home-kept-parts-v2 approved: top bar + first-preview deposit/withdraw + bottom bar; rest unchanged */
+#screen-home .home-top{padding-top:calc(14px + env(safe-area-inset-top));min-height:52px}
+#screen-home .home-top .avatar{display:none}
+#screen-home .home-profile{gap:0}
+#screen-home .home-user-copy{align-items:flex-end;text-align:end}
+#screen-home #homeGreeting{font-size:11px;color:#8F8F93}
+#screen-home #homeTitle{font-size:17px;font-weight:800;max-width:230px}
+#screen-home .home-top-icons .icon-btn{width:44px;height:44px;background:#151515;border-color:#242424}
+#screen-home .home-balance{margin-top:22px}
+#screen-home .home-balance .balance-label{justify-content:flex-start;font-size:12px}
+#screen-home .home-balance .balance-value{font-size:32px;font-weight:650;letter-spacing:-.8px;margin:4px 0 5px}
+#screen-home .home-primary-actions{gap:10px;margin-top:20px}
+#screen-home .home-action-btn{min-height:46px;height:46px;padding:10px 14px;border-radius:13px;font-size:12.5px;font-weight:650}
+#bottomNav,body:has(#screen-home.active) #bottomNav{padding:8px 12px calc(12px + env(safe-area-inset-bottom))}
+#bottomNav .bar,body:has(#screen-home.active) #bottomNav .bar{height:72px;padding:6px 7px;gap:2px;background:rgba(22,22,22,.98);border:1px solid #292929;border-radius:26px;box-shadow:0 12px 30px rgba(0,0,0,.45)}
+#bottomNav .nav-item,body:has(#screen-home.active) #bottomNav .nav-item{min-height:58px;padding:7px 2px 5px;gap:3px;border:0;border-radius:19px;color:#8B8B8F;font-size:9.5px}
+#bottomNav .nav-item .icon,body:has(#screen-home.active) #bottomNav .nav-item .icon{width:20px;height:20px}
+#bottomNav .nav-item.active,body:has(#screen-home.active) #bottomNav .nav-item.active{color:#181207;background:linear-gradient(110deg,#E8A90C,#F0B90B 60%,#F8D33A);border:0;box-shadow:0 5px 16px rgba(240,185,11,.18)}
+#bottomNav .nav-item.active .icon,body:has(#screen-home.active) #bottomNav .nav-item.active .icon{color:#181207;filter:none}
+#bottomNav .nav-center,body:has(#screen-home.active) #bottomNav .nav-center{width:20px;height:20px}
+#bottomNav .nav-center .icon,body:has(#screen-home.active) #bottomNav .nav-center .icon{width:20px;height:20px}
 </style>
 </head>
 <body>
