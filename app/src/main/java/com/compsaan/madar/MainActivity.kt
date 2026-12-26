@@ -60,6 +60,7 @@ import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialException
 import androidx.lifecycle.lifecycleScope
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import kotlinx.coroutines.launch
 
@@ -721,42 +722,63 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface fun startGoogleSignIn(nonce: String) {
             runOnUiThread {
                 lifecycleScope.launch {
-                    try {
-                        val googleIdOption = GetGoogleIdOption.Builder()
-                            .setFilterByAuthorizedAccounts(false)
-                            .setServerClientId(GOOGLE_WEB_CLIENT_ID)
-                            .setAutoSelectEnabled(false)
-                            .setNonce(nonce)
-                            .build()
+                    fun reportError(code: String, detail: String) {
+                        android.util.Log.w("MadarGoogle", "$code: $detail")
+                        webView.evaluateJavascript(
+                            "window.__madarGoogleError && window.__madarGoogleError(" +
+                                JSONObject.quote(code) + "," + JSONObject.quote(detail) + ")", null
+                        )
+                    }
+                    suspend fun attempt(option: androidx.credentials.CredentialOption): String {
                         val request = GetCredentialRequest.Builder()
-                            .addCredentialOption(googleIdOption)
+                            .addCredentialOption(option)
                             .build()
                         val result = CredentialManager.create(this@MainActivity)
                             .getCredential(this@MainActivity, request)
                         val credential = result.credential
-                        if (credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
-                            val googleCredential = GoogleIdTokenCredential.createFrom(credential.data)
-                            webView.evaluateJavascript(
-                                "window.__madarGoogleCredential && window.__madarGoogleCredential(" +
-                                    JSONObject.quote(googleCredential.idToken) + ")", null
+                        if (credential.type != GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
+                            throw IllegalStateException("unexpected credential type: " + credential.type)
+                        }
+                        return GoogleIdTokenCredential.createFrom(credential.data).idToken
+                    }
+                    try {
+                        val token = try {
+                            attempt(
+                                GetGoogleIdOption.Builder()
+                                    .setFilterByAuthorizedAccounts(false)
+                                    .setServerClientId(GOOGLE_WEB_CLIENT_ID)
+                                    .setAutoSelectEnabled(false)
+                                    .setNonce(nonce)
+                                    .build()
                             )
-                        } else {
-                            webView.evaluateJavascript(
-                                "window.__madarGoogleError && window.__madarGoogleError('failed')", null
+                        } catch (e: GetCredentialCancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            // The bottom-sheet Google ID flow can fail silently on
+                            // some devices/Play services builds (no account UI at
+                            // all). Fall back to the explicit Sign-in-with-Google
+                            // button flow, which opens the full account chooser.
+                            android.util.Log.w(
+                                "MadarGoogle",
+                                "GetGoogleIdOption failed, trying SignInWithGoogle: " +
+                                    e.javaClass.simpleName + ": " + e.message
+                            )
+                            attempt(
+                                GetSignInWithGoogleOption.Builder(GOOGLE_WEB_CLIENT_ID)
+                                    .setNonce(nonce)
+                                    .build()
                             )
                         }
+                        webView.evaluateJavascript(
+                            "window.__madarGoogleCredential && window.__madarGoogleCredential(" +
+                                JSONObject.quote(token) + ")", null
+                        )
                     } catch (e: GetCredentialCancellationException) {
-                        webView.evaluateJavascript(
-                            "window.__madarGoogleError && window.__madarGoogleError('cancelled')", null
-                        )
+                        reportError("cancelled", e.javaClass.simpleName + ": " + e.message)
                     } catch (e: GetCredentialException) {
-                        webView.evaluateJavascript(
-                            "window.__madarGoogleError && window.__madarGoogleError('failed')", null
-                        )
+                        reportError("failed", e.type + ": " + e.message)
                     } catch (e: Exception) {
-                        webView.evaluateJavascript(
-                            "window.__madarGoogleError && window.__madarGoogleError('failed')", null
-                        )
+                        reportError("failed", e.javaClass.simpleName + ": " + e.message)
                     }
                 }
             }
