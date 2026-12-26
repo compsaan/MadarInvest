@@ -2646,7 +2646,10 @@ async function handleGoogleCredentialResponse(response) {
   if (googleAuth.credentialReceived) return;
   clearGoogleTimer();
   googleAuth.credentialReceived = true;
-  if (!googleAuth.source) googleAuth.source = 'welcomeGoogleBtn';
+  /* Clicks inside Google's iframe never reach this page, so infer the
+     source from the visible auth screen instead of pointer events. */
+  googleAuth.source = document.getElementById('screen-login')?.classList.contains('active')
+    ? 'loginGoogleBtn' : 'welcomeGoogleBtn';
   setGoogleBusy(true);
   try {
     await submitGoogleCredential(response && response.credential);
