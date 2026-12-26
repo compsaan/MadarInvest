@@ -885,6 +885,11 @@ html[dir="ltr"] #screen-auth-password #authPasswordSubmit .login-arrow{transform
 .google-pending-card .btn-primary{width:100%;min-height:52px;border-radius:12px;background:linear-gradient(110deg,#E8A90C,#F0B90B 55%,#F8D33A);color:#19130C;font-weight:750}
 .google-pending-cancel{display:block;margin:12px auto 0;background:none;border:0;color:#BDBDBD;font-size:14px;font-weight:600;padding:8px 14px;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .google-official-wrap{display:flex;justify-content:center;padding:8px 0 4px;min-height:52px}
+.google-btn-shell{position:relative;width:100%}
+.google-btn-shell>.welcome-google,.google-btn-shell>.login-google{width:100%}
+.google-official-overlay{position:absolute;inset:0;z-index:3;opacity:.01;overflow:hidden;border-radius:inherit;-webkit-tap-highlight-color:transparent}
+.google-official-overlay>div,.google-official-overlay iframe{width:100%!important;height:100%!important;max-width:none!important}
+.google-official-overlay.is-disabled{pointer-events:none}
 .welcome-google.is-loading,.login-google.is-loading{color:#F0B90B;opacity:1;cursor:wait}
 </style>
 </head>
@@ -965,7 +970,7 @@ html[dir="ltr"] #screen-auth-password #authPasswordSubmit .login-arrow{transform
       <button class="btn btn-primary" type="submit" id="welcomeCreateBtn">إنشاء حساب</button>
     </form>
     <div class="welcome-or" aria-hidden="true"><span>أو</span></div>
-    <button type="button" class="welcome-google" id="welcomeGoogleBtn"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.611 20.083H42V20H24v8h11.303c-1.649 4.657-6.08 8-11.303 8-6.627 0-12-5.373-12-12s5.373-12 12-12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 12.955 4 4 12.955 4 24s8.955 20 20 20 20-8.955 20-20c0-1.341-.138-2.65-.389-3.917z"/><path fill="#FF3D00" d="m6.306 14.691 6.571 4.819C14.655 15.108 18.961 12 24 12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 16.318 4 9.656 8.337 6.306 14.691z"/><path fill="#4CAF50" d="M24 44c5.166 0 9.86-1.977 13.409-5.192l-6.19-5.238C29.211 35.091 26.715 36 24 36c-5.202 0-9.619-3.317-11.283-7.946l-6.522 5.025C9.505 39.556 16.227 44 24 44z"/><path fill="#1976D2" d="M43.611 20.083H42V20H24v8h11.303c-.792 2.237-2.231 4.166-4.087 5.571.001-.001.002-.001.003-.002l6.19 5.238C36.971 39.205 44 34 44 24c0-1.341-.138-2.65-.389-3.917z"/></svg><span>المُتابعة باستخدام Google</span></button>
+    <div class="google-btn-shell"><button type="button" class="welcome-google" id="welcomeGoogleBtn"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.611 20.083H42V20H24v8h11.303c-1.649 4.657-6.08 8-11.303 8-6.627 0-12-5.373-12-12s5.373-12 12-12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 12.955 4 4 12.955 4 24s8.955 20 20 20 20-8.955 20-20c0-1.341-.138-2.65-.389-3.917z"/><path fill="#FF3D00" d="m6.306 14.691 6.571 4.819C14.655 15.108 18.961 12 24 12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 16.318 4 9.656 8.337 6.306 14.691z"/><path fill="#4CAF50" d="M24 44c5.166 0 9.86-1.977 13.409-5.192l-6.19-5.238C29.211 35.091 26.715 36 24 36c-5.202 0-9.619-3.317-11.283-7.946l-6.522 5.025C9.505 39.556 16.227 44 24 44z"/><path fill="#1976D2" d="M43.611 20.083H42V20H24v8h11.303c-.792 2.237-2.231 4.166-4.087 5.571.001-.001.002-.001.003-.002l6.19 5.238C36.971 39.205 44 34 44 24c0-1.341-.138-2.65-.389-3.917z"/></svg><span>المُتابعة باستخدام Google</span></button><div class="google-official-overlay is-disabled" id="welcomeGoogleOfficial" aria-hidden="true"></div></div>
     <p class="welcome-login">لديك حساب بالفعل؟ <button class="link-btn" data-nav="login">سجّل الدخول</button></p></div>
     <div class="features">
       <div class="feature"><span class="f-ico"><svg class="icon"><use href="#i-shield"/></svg></span><div class="feature-copy"><b>آمن ومرخّص</b><small>أموالك وبياناتك محمية</small></div></div>
@@ -1067,7 +1072,7 @@ html[dir="ltr"] #screen-auth-password #authPasswordSubmit .login-arrow{transform
     <button class="btn btn-primary" type="submit" id="loginSubmit"><span>سجّل الدخول</span><svg class="icon login-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5"/><path d="m11 6-6 6 6 6"/></svg></button>
   </form>
   <div class="login-or" aria-hidden="true"><span>أو تابع باستخدام</span></div>
-  <button type="button" class="login-google" id="loginGoogleBtn"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.611 20.083H42V20H24v8h11.303c-1.649 4.657-6.08 8-11.303 8-6.627 0-12-5.373-12-12s5.373-12 12-12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 12.955 4 4 12.955 4 24s8.955 20 20 20 20-8.955 20-20c0-1.341-.138-2.65-.389-3.917z"/><path fill="#FF3D00" d="m6.306 14.691 6.571 4.819C14.655 15.108 18.961 12 24 12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 16.318 4 9.656 8.337 6.306 14.691z"/><path fill="#4CAF50" d="M24 44c5.166 0 9.86-1.977 13.409-5.192l-6.19-5.238C29.211 35.091 26.715 36 24 36c-5.202 0-9.619-3.317-11.283-7.946l-6.522 5.025C9.505 39.556 16.227 44 24 44z"/><path fill="#1976D2" d="M43.611 20.083H42V20H24v8h11.303c-.792 2.237-2.231 4.166-4.087 5.571.001-.001.002-.001.003-.002l6.19 5.238C36.971 39.205 44 34 44 24c0-1.341-.138-2.65-.389-3.917z"/></svg><span>المُتابعة باستخدام Google</span></button>
+  <div class="google-btn-shell"><button type="button" class="login-google" id="loginGoogleBtn"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.611 20.083H42V20H24v8h11.303c-1.649 4.657-6.08 8-11.303 8-6.627 0-12-5.373-12-12s5.373-12 12-12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 12.955 4 4 12.955 4 24s8.955 20 20 20 20-8.955 20-20c0-1.341-.138-2.65-.389-3.917z"/><path fill="#FF3D00" d="m6.306 14.691 6.571 4.819C14.655 15.108 18.961 12 24 12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 16.318 4 9.656 8.337 6.306 14.691z"/><path fill="#4CAF50" d="M24 44c5.166 0 9.86-1.977 13.409-5.192l-6.19-5.238C29.211 35.091 26.715 36 24 36c-5.202 0-9.619-3.317-11.283-7.946l-6.522 5.025C9.505 39.556 16.227 44 24 44z"/><path fill="#1976D2" d="M43.611 20.083H42V20H24v8h11.303c-.792 2.237-2.231 4.166-4.087 5.571.001-.001.002-.001.003-.002l6.19 5.238C36.971 39.205 44 34 44 24c0-1.341-.138-2.65-.389-3.917z"/></svg><span>المُتابعة باستخدام Google</span></button><div class="google-official-overlay is-disabled" id="loginGoogleOfficial" aria-hidden="true"></div></div>
   <p class="auth-switch">ليس لديك حساب؟ <button class="link-btn" data-nav="welcome">إنشاء حساب</button></p>
 </section>
 
@@ -2476,7 +2481,7 @@ $('#loginForm').addEventListener('submit', async e => {
 
 /* ---------- Google sign-in: GIS in browser, Credential Manager in app ---------- */
 const GOOGLE_WEB_CLIENT_ID = '895591761026-1f85iv8m66vf4g11ph4rld3rtvegr4ci.apps.googleusercontent.com';
-const googleAuth = { busy: false, source: '', nonce: '', pendingToken: '', pendingMode: '', gisPromise: null, gisNonce: '', attempt: 0, timer: null, credentialReceived: false };
+const googleAuth = { busy: false, source: '', nonce: '', pendingToken: '', pendingMode: '', gisPromise: null, gisNonce: '', attempt: 0, timer: null, credentialReceived: false, overlayReady: false, overlayPreparing: null, diagnostic: '' };
 const GOOGLE_ERRORS = {
   GOOGLE_AUTH_FAILED: 'تعذر تسجيل الدخول بـGoogle. حاول مرة أخرى.',
   GOOGLE_ACCOUNT_CONFLICT: 'حساب Google هذا مرتبط بحساب Madar آخر.',
@@ -2487,6 +2492,11 @@ const GOOGLE_ERRORS = {
 function googleError(err) {
   if (err && GOOGLE_ERRORS[err.code]) return GOOGLE_ERRORS[err.code];
   return authError(err, GOOGLE_ERRORS.GOOGLE_AUTH_FAILED);
+}
+function googleDiagnostic(stage, detail) {
+  googleAuth.diagnostic = stage + (detail ? ': ' + String(detail).slice(0, 240) : '');
+  window.__madarGoogleDiagnostic = googleAuth.diagnostic;
+  try { console.warn('[Madar Google]', googleAuth.diagnostic); } catch (e) {}
 }
 function googleReferralCode() {
   const input = $('#authReferral');
@@ -2621,95 +2631,96 @@ function loadGoogleIdentityServices() {
   });
   return googleAuth.gisPromise;
 }
-async function startBrowserGoogle(attempt) {
-  await loadGoogleIdentityServices();
-  if (attempt !== googleAuth.attempt) return;
-  googleAuth.gisNonce = googleAuth.nonce;
-  google.accounts.id.initialize({
-    client_id: GOOGLE_WEB_CLIENT_ID,
-    nonce: googleAuth.nonce,
-    auto_select: false,
-    cancel_on_tap_outside: true,
-    context: 'continue',
-    ux_mode: 'popup',
-    use_fedcm_for_prompt: true,
-    callback: async response => {
-      if (attempt !== googleAuth.attempt) return;
-      clearGoogleTimer();
-      googleAuth.credentialReceived = true;
-      setGoogleBusy(true);
-      try {
-        await submitGoogleCredential(response && response.credential);
-      } catch (err) {
-        toast(googleError(err));
-      } finally {
-        setGoogleBusy(false);
-      }
-    }
-  });
-  let promptSettled = false;
-  const fallback = () => {
-    if (promptSettled || attempt !== googleAuth.attempt || googleAuth.credentialReceived) return;
-    promptSettled = true;
-    clearGoogleTimer();
-    try { google.accounts.id.cancel(); } catch (e) {}
-    showOfficialGoogleButton(attempt);
-  };
-  /* One Tap/FedCM can hang silently on slow or filtered networks and may
-     never call back. Never leave the button loading: fall back to Google's
-     official rendered button, which opens the account chooser on tap. */
-  armGoogleTimeout(attempt, 8000, fallback);
-  google.accounts.id.prompt(notification => {
-    if (promptSettled || attempt !== googleAuth.attempt || googleAuth.credentialReceived) return;
-    const is = name => notification && typeof notification[name] === 'function' && notification[name]();
-    if (is('isNotDisplayed') || is('isSkippedMoment')) { fallback(); return; }
-    if (is('isDismissedMoment')) {
-      promptSettled = true;
-      clearGoogleTimer();
-      setGoogleBusy(false);
-      return;
-    }
-    if (is('isDisplayed')) {
-      /* Prompt is really on screen: give the user time, but still cap it. */
-      armGoogleTimeout(attempt, 60000, () => failGoogleAttempt(attempt));
-    }
-  });
+function isBrowserGoogleSurface() {
+  return !(window.MadarNative && typeof MadarNative.startGoogleSignIn === 'function') &&
+    !/MadarApp\//.test(navigator.userAgent) &&
+    (window.location.hostname === 'compsaan.github.io' || window.location.hostname === 'localhost');
 }
-function showOfficialGoogleButton(attempt) {
-  const backdrop = $('#googlePendingBackdrop');
-  const title = $('#googlePendingTitle');
-  const sub = $('#googlePendingSub');
-  const email = $('#googlePendingEmail');
-  const official = $('#googleOfficialButtonWrap');
-  const buttonHost = $('#googleOfficialButton');
-  title.textContent = 'المُتابعة باستخدام Google';
-  sub.textContent = 'اختر حساب Google للمتابعة.';
-  email.hidden = true;
-  $('#googleLinkFields').hidden = true;
-  $('#googleConsentFields').hidden = true;
-  $('#googlePendingSubmit').hidden = true;
-  clearMsg('googlePendingMsg');
-  official.hidden = false;
-  buttonHost.innerHTML = '';
-  backdrop.hidden = false;
-  setGoogleBusy(false);
+function updateGoogleOverlayGate() {
+  const welcome = $('#welcomeGoogleOfficial');
+  if (welcome) welcome.classList.toggle('is-disabled', !googleAuth.overlayReady || !$('#welcomeTerms').checked);
+  const login = $('#loginGoogleOfficial');
+  if (login) login.classList.toggle('is-disabled', !googleAuth.overlayReady);
+}
+async function handleGoogleCredentialResponse(response) {
+  if (googleAuth.credentialReceived) return;
+  clearGoogleTimer();
+  googleAuth.credentialReceived = true;
+  if (!googleAuth.source) googleAuth.source = 'welcomeGoogleBtn';
+  setGoogleBusy(true);
   try {
-    google.accounts.id.renderButton(buttonHost, {
-      type: 'standard', theme: 'filled_black', size: 'large', text: 'continue_with',
-      shape: 'rectangular', logo_alignment: 'left', width: Math.min(320, Math.max(240, buttonHost.clientWidth || 320)),
-      locale: currentLang()
-    });
-    /* If Google's iframe/button never renders (blocked network/VPN), say so
-       clearly in the modal instead of leaving an empty box. The original
-       Madar button is already restored above via setGoogleBusy(false). */
-    armGoogleTimeout(attempt, 5000, () => {
-      if (!buttonHost.querySelector('iframe, [role="button"], button')) {
-        setMsg('googlePendingMsg', 'error', GOOGLE_ERRORS.GOOGLE_AUTH_FAILED);
-      }
-    });
-  } catch (e) {
-    setMsg('googlePendingMsg', 'error', GOOGLE_ERRORS.GOOGLE_AUTH_FAILED);
+    await submitGoogleCredential(response && response.credential);
+  } catch (err) {
+    googleDiagnostic('credential-submit-failed', err && (err.code || err.message));
+    toast(googleError(err));
+  } finally {
+    setGoogleBusy(false);
+    googleAuth.nonce = '';
+    googleAuth.credentialReceived = false;
+    prepareBrowserGoogleButtons(true).catch(() => {});
   }
+}
+/* Reliable browser flow: Google's own rendered button sits transparently
+   exactly over the Madar button, so the visible design/order is unchanged
+   but the tap goes directly to Google's account chooser. No One Tap/FedCM
+   prompt (which Chrome Android/VPNs silently suppress) and no redirect URI. */
+async function prepareBrowserGoogleButtons(forceNewNonce) {
+  if (!isBrowserGoogleSurface()) return false;
+  if (googleAuth.overlayPreparing && !forceNewNonce) return googleAuth.overlayPreparing;
+  googleAuth.overlayPreparing = (async () => {
+    try {
+      await loadGoogleIdentityServices();
+      if (forceNewNonce || !googleAuth.nonce) googleAuth.nonce = googleNonce();
+      googleAuth.gisNonce = googleAuth.nonce;
+      google.accounts.id.initialize({
+        client_id: GOOGLE_WEB_CLIENT_ID,
+        nonce: googleAuth.nonce,
+        auto_select: false,
+        cancel_on_tap_outside: true,
+        context: 'continue',
+        ux_mode: 'popup',
+        callback: handleGoogleCredentialResponse
+      });
+      let rendered = 0;
+      [['welcomeGoogleOfficial','welcomeGoogleBtn'], ['loginGoogleOfficial','loginGoogleBtn']].forEach(([hostId, source]) => {
+        const host = document.getElementById(hostId);
+        if (!host) return;
+        host.innerHTML = '';
+        const width = Math.max(240, Math.min(400, Math.round(host.clientWidth || 360)));
+        google.accounts.id.renderButton(host, {
+          type: 'standard', theme: 'filled_black', size: 'large', text: 'continue_with',
+          shape: 'rectangular', logo_alignment: 'left', width, locale: currentLang()
+        });
+        host.onpointerdown = () => {
+          googleAuth.source = source;
+          googleAuth.attempt++;
+          googleAuth.credentialReceived = false;
+          googleDiagnostic('official-button-tap', source);
+        };
+        rendered++;
+      });
+      /* renderButton is async internally; only enable the overlay once
+         Google's iframe really exists, otherwise taps would hit nothing. */
+      const deadline = Date.now() + 6000;
+      while (Date.now() < deadline) {
+        const frames = document.querySelectorAll('.google-official-overlay iframe');
+        if (frames.length >= rendered && rendered > 0) break;
+        await new Promise(r => setTimeout(r, 150));
+      }
+      googleAuth.overlayReady = !!document.querySelector('.google-official-overlay iframe');
+      if (!googleAuth.overlayReady) googleDiagnostic('official-button-not-rendered', 'no iframe after 6s');
+      updateGoogleOverlayGate();
+      return googleAuth.overlayReady;
+    } catch (err) {
+      googleAuth.overlayReady = false;
+      updateGoogleOverlayGate();
+      googleDiagnostic('gis-load-or-render-failed', err && err.message);
+      throw err;
+    } finally {
+      googleAuth.overlayPreparing = null;
+    }
+  })();
+  return googleAuth.overlayPreparing;
 }
 window.__madarGoogleCredential = async function (credential) {
   clearGoogleTimer();
@@ -2723,9 +2734,10 @@ window.__madarGoogleCredential = async function (credential) {
     setGoogleBusy(false);
   }
 };
-window.__madarGoogleError = function (code) {
+window.__madarGoogleError = function (code, detail) {
   clearGoogleTimer();
   setGoogleBusy(false);
+  googleDiagnostic('native-' + (code || 'failed'), detail || '');
   if (code !== 'cancelled') toast(GOOGLE_ERRORS.GOOGLE_AUTH_FAILED);
 };
 async function startGoogleSignIn(source) {
@@ -2755,7 +2767,14 @@ async function startGoogleSignIn(source) {
       window.location.href = 'https://compsaan.github.io/MadarInvest/' + window.location.search;
       return;
     }
-    await startBrowserGoogle(attempt);
+    const ready = await prepareBrowserGoogleButtons(false);
+    setGoogleBusy(false);
+    if (!ready) {
+      googleDiagnostic('official-button-unavailable-on-tap', source);
+      toast(GOOGLE_ERRORS.GOOGLE_AUTH_FAILED);
+    }
+    /* If ready, the overlay now covers the button; ask for one more tap
+       rather than opening a fragile prompt programmatically. */
   } catch (err) {
     if (attempt === googleAuth.attempt) {
       clearGoogleTimer();
@@ -2766,6 +2785,12 @@ async function startGoogleSignIn(source) {
 }
 $('#welcomeGoogleBtn').addEventListener('click', () => startGoogleSignIn('welcomeGoogleBtn'));
 $('#loginGoogleBtn').addEventListener('click', () => startGoogleSignIn('loginGoogleBtn'));
+$('#welcomeTerms').addEventListener('change', updateGoogleOverlayGate);
+prepareBrowserGoogleButtons(false).catch(() => {});
+try {
+  new MutationObserver(() => { if (googleAuth.overlayReady) prepareBrowserGoogleButtons(false).catch(() => {}); })
+    .observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
+} catch (e) {}
 $('#googlePendingCancel').addEventListener('click', closeGooglePending);
 $('#googlePendingBackdrop').addEventListener('click', e => {
   if (e.target.id === 'googlePendingBackdrop') closeGooglePending();
