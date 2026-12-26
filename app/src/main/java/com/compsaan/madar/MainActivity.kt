@@ -11,9 +11,11 @@ import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Bundle
 import android.os.Environment
+import android.graphics.Rect
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.inputmethod.InputMethodManager
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
 import android.webkit.URLUtil
@@ -52,6 +54,9 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import com.google.firebase.FirebaseApp
 import com.google.firebase.messaging.FirebaseMessaging
 import androidx.credentials.CredentialManager
@@ -91,6 +96,14 @@ class MainActivity : ComponentActivity() {
     private var fileCallback: ValueCallback<Array<Uri>>? = null
     private var openBellOnLoad = false
     private val googleSignInInFlight = AtomicBoolean(false)
+    // Keyboard/back coordination: native IME insets + visible-frame
+    // heuristic + JS focused-editable report. First back with the
+    // keyboard open closes ONLY the keyboard; second back navigates.
+    @Volatile private var imeVisibleByInsets = false
+    @Volatile private var imeVisibleByFrame = false
+    @Volatile private var editableFocused = false
+    @Volatile private var jsKeyboardLikely = false
+    @Volatile private var suppressImeVisibleUntil = 0L
 
     private val filePicker = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -230,6 +243,7 @@ class MainActivity : ComponentActivity() {
             addView(updateView)
         }
         setContentView(root)
+        installKeyboardTracking(root)
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() = handleBack()
@@ -686,10 +700,69 @@ class MainActivity : ComponentActivity() {
         return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
     }
 
+    // Track real IME visibility two native ways (WindowInsets IME type,
+    // and the visible-display-frame shrink that works with adjustResize
+    // on OEMs that report insets late), coordinated with the page's
+    // focused-editable report through the JS bridge.
+    private fun installKeyboardTracking(root: View) {
+        ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+            imeVisibleByInsets =
+                insets.isVisible(WindowInsetsCompat.Type.ime()) && ime.bottom > 0
+            insets
+        }
+        root.viewTreeObserver.addOnGlobalLayoutListener {
+            val rect = Rect()
+            root.getWindowVisibleDisplayFrame(rect)
+            val screenHeight = root.rootView.height
+            if (screenHeight > 0) {
+                val hidden = screenHeight - rect.bottom
+                imeVisibleByFrame = hidden > screenHeight * 0.15
+            }
+        }
+    }
+
+    private fun keyboardOpen(): Boolean {
+        if (System.currentTimeMillis() < suppressImeVisibleUntil) return false
+        if (imeVisibleByInsets || imeVisibleByFrame) return true
+        // Fallback for OEMs where neither native signal fires: the page
+        // reports an editable focused AND the visual viewport shrunk
+        // like a keyboard opened. Focus alone is NOT enough (user may
+        // have swiped the keyboard away; then back must navigate).
+        return editableFocused && jsKeyboardLikely
+    }
+
+    private fun dismissKeyboardOnly() {
+        // Optimistically clear every signal so a quick second back
+        // navigates instead of re-dismissing a closing keyboard.
+        suppressImeVisibleUntil = System.currentTimeMillis() + 450L
+        imeVisibleByInsets = false
+        imeVisibleByFrame = false
+        jsKeyboardLikely = false
+        editableFocused = false
+        try {
+            WindowInsetsControllerCompat(window, webView)
+                .hide(WindowInsetsCompat.Type.ime())
+        } catch (e: Exception) { /* fall through to IMM */ }
+        try {
+            val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+            imm.hideSoftInputFromWindow(webView.windowToken, 0)
+            currentFocus?.windowToken?.let { imm.hideSoftInputFromWindow(it, 0) }
+        } catch (e: Exception) { /* already hidden */ }
+        // Blur the page input too, so the keyboard does not reopen and
+        // the next back is a plain navigation back. Screen unchanged.
+        webView.evaluateJavascript(
+            "window.__madarBlurEditable && window.__madarBlurEditable()", null
+        )
+    }
+
     private fun handleBack() {
         // Forced update: back never bypasses the update screen.
         if (::updateView.isInitialized && updateView.visibility == View.VISIBLE) return
         if (offlineView.visibility == View.VISIBLE) { confirmExit(); return }
+        // First back with keyboard open: close keyboard ONLY, stay on
+        // the same screen. Second back (keyboard closed) navigates.
+        if (keyboardOpen()) { dismissKeyboardOnly(); return }
         webView.evaluateJavascript("window.__madarBack ? window.__madarBack() : 'root'") { result ->
             if (result == null || result.contains("root")) confirmExit()
         }
@@ -811,6 +884,14 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+        // Page reports focused editable + visual-viewport shrink so back
+        // can tell "keyboard open" from "input focused, keyboard swiped
+        // away" even when OEM IME insets are unreliable.
+        @JavascriptInterface fun setKeyboardState(focused: Boolean, likely: Boolean) {
+            editableFocused = focused
+            jsKeyboardLikely = likely
+            if (focused && likely) suppressImeVisibleUntil = 0L
+        }
         @JavascriptInterface fun getDeviceId(): String { val p=ctx.getSharedPreferences("madar_device_store", Context.MODE_PRIVATE); var id=p.getString("device_id","") ?: ""; if(id.isEmpty()){ id=java.util.UUID.randomUUID().toString(); p.edit().putString("device_id",id).apply() }; return id }
         @JavascriptInterface fun getSessionToken(): String = prefs().getString("token", "") ?: ""
         @JavascriptInterface fun setSessionToken(token: String) {
@@ -837,6 +918,53 @@ class MainActivity : ComponentActivity() {
         // Delegates phone back to the platform's own navigation (one back system):
         // open sheet first, then platform history, root only at welcome/home.
         private const val BACK_BRIDGE_JS = """
+            (function() {
+              if (window.__madarKeyboardBridgeInstalled) return;
+              window.__madarKeyboardBridgeInstalled = true;
+              var baseline = 0;
+              function viewH() {
+                return (window.visualViewport && window.visualViewport.height) ||
+                  window.innerHeight || 0;
+              }
+              function editable(el) {
+                if (!el) return false;
+                if (el.isContentEditable) return true;
+                var tag = (el.tagName || '').toUpperCase();
+                if (tag === 'TEXTAREA' || tag === 'SELECT') return true;
+                if (tag !== 'INPUT') return false;
+                var t = (el.type || 'text').toLowerCase();
+                return ['checkbox','radio','button','submit','reset','file','hidden','image'].indexOf(t) < 0;
+              }
+              function report() {
+                var focused = editable(document.activeElement);
+                var h = viewH();
+                if (!focused && h > baseline) baseline = h;
+                var likely = focused && baseline > 0 && h > 0 && h < baseline * 0.82;
+                try {
+                  if (window.MadarNative && MadarNative.setKeyboardState)
+                    MadarNative.setKeyboardState(focused, likely);
+                } catch (e) {}
+              }
+              window.__madarBlurEditable = function() {
+                try {
+                  if (editable(document.activeElement)) document.activeElement.blur();
+                } catch (e) {}
+                report();
+              };
+              document.addEventListener('focusin', function() {
+                report(); setTimeout(report, 350);
+              }, true);
+              document.addEventListener('focusout', function() {
+                setTimeout(report, 60);
+              }, true);
+              window.addEventListener('resize', report);
+              if (window.visualViewport)
+                window.visualViewport.addEventListener('resize', report);
+              window.addEventListener('orientationchange', function() {
+                baseline = 0; setTimeout(report, 350);
+              });
+              report();
+            })();
             window.__madarBack = function() {
               try {
                 var sheet = document.getElementById('actionSheet');
