@@ -1360,6 +1360,8 @@ html[dir="ltr"] #screen-home .home-referral-copy,html[dir="ltr"] #screen-asset-d
 #assetChart *{touch-action:none}
 .asset-chart-empty{position:absolute;inset:0;display:grid;place-items:center;color:#9A9996;font-size:12px;text-align:center;padding:20px;pointer-events:none}
 .asset-chart-empty[hidden]{display:none}
+.asset-ohlc{min-height:16px;margin:2px 0 4px;color:#B9B6AE;font-size:10px;line-height:1.5;direction:ltr;text-align:left;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.asset-ohlc b{font-weight:700}.asset-ohlc .up{color:#00E676}.asset-ohlc .down{color:#FF3D5A}
+.asset-last-price-seg{position:absolute;z-index:6;height:0;border-top:1px dashed #F0B90B;pointer-events:none;display:none}
 .asset-chart-credit{display:block;text-align:end;color:#6F6D68;font-size:9px;margin-top:5px;text-decoration:none;direction:ltr}
 .coin-picker{position:fixed;inset:0;z-index:300;background:rgba(0,0,0,.72);display:flex;align-items:flex-end;justify-content:center}
 .coin-picker[hidden]{display:none}
@@ -1837,7 +1839,7 @@ html[dir="ltr"] #screen-home .home-referral-copy,html[dir="ltr"] #screen-asset-d
     <div class="asset-price-change"><span id="assetChange">—</span><small>خلال 24 ساعة</small></div>
   </div>
   <div class="asset-chart-tools"><div class="asset-chart-types" role="group" aria-label="نوع الرسم"><button type="button" class="asset-chart-type active" data-chart-type="candles" aria-pressed="true">الشموع</button><button type="button" class="asset-chart-type" data-chart-type="line" aria-pressed="false">خط</button><button type="button" class="asset-chart-type" data-chart-type="area" aria-pressed="false">مساحة</button></div><span class="asset-chart-hint">اسحب للحركة وقرّب بإصبعين داخل الشارت</span></div>
-  <div class="asset-chart"><div id="assetChart" role="img" aria-label="رسم سعر الأصل من نقاط المصدر للفترة المحددة"><div class="asset-chart-empty" id="assetChartEmpty">جارٍ جلب بيانات الشارت…</div></div><a class="asset-chart-credit" href="https://www.tradingview.com/" target="_blank" rel="noopener noreferrer">Charts by TradingView</a></div>
+  <div class="asset-chart"><div class="asset-ohlc" id="assetOhlc" aria-live="off"></div><div id="assetChart" role="img" aria-label="رسم سعر الأصل من نقاط المصدر للفترة المحددة"><div class="asset-chart-empty" id="assetChartEmpty">جارٍ جلب بيانات الشارت…</div><div class="asset-last-price-seg" id="assetLastPriceSeg"></div></div><a class="asset-chart-credit" href="https://www.tradingview.com/" target="_blank" rel="noopener noreferrer">Charts by TradingView</a></div>
   <div class="asset-periods" role="group" aria-label="فترة الرسم">
     <button class="asset-period" data-period="1H" aria-pressed="false">1H</button><button class="asset-period active" data-period="1D" aria-pressed="true">1D</button>
     <button class="asset-period" data-period="1W" aria-pressed="false">1W</button><button class="asset-period" data-period="1M" aria-pressed="false">1M</button>
@@ -2497,7 +2499,7 @@ function showScreen(id, push) {
   $$('#bottomNav .nav-item, .sidebar .side-link').forEach(b =>
     b.classList.toggle('active', b.dataset.nav === tab));
   $$('#bottomNav .nav-item').forEach(b => { if(b.dataset.nav === tab) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current'); });
-  if(id === 'asset-details') { renderSelectedAsset(); connectAssetKline(); requestAnimationFrame(resizeAssetChart); } else { closeAssetKline(); closeCoinPicker(); }
+  if(id === 'asset-details') { renderSelectedAsset(); connectAssetKline(); requestAnimationFrame(()=>requestAnimationFrame(()=>{ if(typeof reviveAssetChart==='function')reviveAssetChart(); })); setTimeout(()=>{ if(typeof reviveAssetChart==='function')reviveAssetChart(); },380); } else { closeAssetKline(); closeCoinPicker(); }
   window.scrollTo({ top: 0 });
   if (id === 'notifications' && state.sessionToken) fetchNotifications().catch(() => {});
   const heading = $('#screen-' + id + ' h1');
@@ -3832,7 +3834,8 @@ const CHART_PERIODS = {
 };
 const candleCache = new Map();
 const candleLoading = new Map();
-let assetChart = null, assetSeries = null, assetSeriesType = null;
+let assetChart = null, assetSeries = null, assetSeriesType = null, assetVolumeSeries = null;
+let assetHistoryLoading=false, assetHistoryExhausted=false, assetChartReviveTimer=null;
 let assetCandles = [], assetCandleKey = '', assetCandleSource = '';
 let coinPickerFilter = 'all';
 function candleKey(symbol,period){ return symbol+'|'+period; }
@@ -3849,9 +3852,9 @@ function normalizeCandles(raw){
   });
   return Array.from(byTime.values()).sort((a,b)=>a.time-b.time);
 }
-async function fetchCandlesDirect(symbol,period){
+async function fetchCandlesDirect(symbol,period,endTime,limit){
   const cfg=CHART_PERIODS[period]||CHART_PERIODS['1D'];
-  const q='symbol='+encodeURIComponent(symbol)+'USDT&interval='+cfg.interval+'&limit='+cfg.limit;
+  const q='symbol='+encodeURIComponent(symbol)+'USDT&interval='+cfg.interval+'&limit='+(limit||cfg.limit)+(endTime?'&endTime='+Math.floor(endTime):'');
   const urls=['https://data-api.binance.vision/api/v3/klines?'+q,'https://api.binance.us/api/v3/klines?'+q];
   let lastErr=null;
   for (const url of urls){
@@ -3860,13 +3863,14 @@ async function fetchCandlesDirect(symbol,period){
       const r=await fetch(url,{signal:ctrl.signal}); clearTimeout(timer);
       if(!r.ok) throw new Error('HTTP '+r.status);
       const candles=normalizeCandles(await r.json());
-      if(candles.length>=2) return {candles:candles,source:url.includes('binance.us')?'Binance US':'Binance'};
+      if(candles.length>=(endTime?1:2)) return {candles:candles,source:url.includes('binance.us')?'Binance US':'Binance'};
     }catch(e){ lastErr=e; }
   }
   throw lastErr||new Error('HISTORY_UNAVAILABLE');
 }
 async function loadAssetCandles(force){
   const symbol=selectedAssetSymbol, period=selectedAssetPeriod, key=candleKey(symbol,period);
+  assetHistoryExhausted=false;
   if(!force && candleCache.has(key)){ assetCandles=candleCache.get(key).candles; assetCandleSource=candleCache.get(key).source; assetCandleKey=key; applyAssetChartData(false); return; }
   if(candleLoading.has(key)) return candleLoading.get(key);
   setAssetChartEmpty('جارٍ جلب بيانات الشارت…');
@@ -3899,6 +3903,90 @@ function setAssetChartEmpty(text){
   el.textContent=text||''; el.hidden=!text;
 }
 function chartLocale(){ return 'en-US'; }
+
+function setOhlcReadout(c){
+  const el=$('#assetOhlc'); if(!el)return;
+  if(!c){el.textContent='';return;}
+  const up=c.close>=c.open, cls=up?'up':'down';
+  const ch=c.open?((c.close-c.open)/c.open*100):0;
+  const f=v=>fmtPrice(v).replace('$','');
+  el.innerHTML='<b class="'+cls+'">'+selectedAssetSymbol+'/USDT</b> O '+f(c.open)+'  H '+f(c.high)+'  L '+f(c.low)+'  C <b class="'+cls+'">'+f(c.close)+'</b>  <span class="'+cls+'">'+(ch>=0?'+':'')+ch.toFixed(2)+'%</span>';
+}
+async function loadOlderCandles(){
+  if(assetHistoryLoading||assetHistoryExhausted||!assetCandles.length) return;
+  if(state.screen!=='asset-details') return;
+  const symbol=selectedAssetSymbol, period=selectedAssetPeriod, key=candleKey(symbol,period);
+  if(assetCandleKey!==key) return;
+  const first=assetCandles[0], endTime=first.time*1000-1, limit=500;
+  assetHistoryLoading=true;
+  const cs=$('#assetChartStatus'); if(cs)cs.textContent='جارٍ تحميل تاريخ أقدم من Binance…';
+  try{
+    let result=null;
+    try{
+      const d=await api('getAssetHistory',{symbol:symbol,period:period,end_time:endTime,limit:limit});
+      const candles=normalizeCandles(d&&d.candles);
+      if(candles.length) result={candles:candles,source:(d&&d.source)||'Binance'};
+    }catch(e){}
+    if(!result) result=await fetchCandlesDirect(symbol,period,endTime,limit);
+    if(selectedAssetSymbol!==symbol||selectedAssetPeriod!==period||assetCandleKey!==key) return;
+    const older=result.candles.filter(c=>c.time<first.time);
+    if(!older.length){ assetHistoryExhausted=true; updateAssetChartStats(); return; }
+    let range=null; try{range=assetChart&&assetChart.timeScale().getVisibleLogicalRange();}catch(e){}
+    assetCandles=older.concat(assetCandles);
+    const cached=candleCache.get(key); if(cached)cached.candles=assetCandles;
+    if(assetSeries){ assetSeries.setData(seriesData()); if(assetVolumeSeries)assetVolumeSeries.setData(volumeData()); }
+    if(range&&assetChart){ try{assetChart.timeScale().setVisibleLogicalRange({from:range.from+older.length,to:range.to+older.length});}catch(e){} }
+    if(older.length<limit) assetHistoryExhausted=true;
+    updateAssetChartStats();
+  }catch(e){
+    const cs2=$('#assetChartStatus'); if(cs2)cs2.textContent='تعذر تحميل تاريخ أقدم؛ حرّك الشارت مجددًا للمحاولة';
+  }finally{ assetHistoryLoading=false; }
+}
+
+function updateLastPriceSegment(){
+  const seg=$('#assetLastPriceSeg'), box=$('#assetChart');
+  if(!seg||!box||!assetChart||!assetSeries||!assetCandles.length){ if(seg)seg.style.display='none'; return; }
+  const last=assetCandles[assetCandles.length-1];
+  let x=null,y=null,axisW=0;
+  try{x=assetChart.timeScale().timeToCoordinate(last.time);}catch(e){}
+  try{y=assetSeries.priceToCoordinate(last.close);}catch(e){}
+  try{axisW=assetChart.priceScale('right').width()||0;}catch(e){}
+  const plotW=box.clientWidth-axisW;
+  if(x==null||y==null||x<0||x>plotW||y<0||y>box.clientHeight){seg.style.display='none';return;}
+  const left=Math.min(plotW,x+5);
+  seg.style.display='block'; seg.style.left=left+'px'; seg.style.top=y+'px';
+  seg.style.width=Math.max(0,plotW-left)+'px';
+}
+function onVisibleRangeChange(range){
+  if(!range||state.screen!=='asset-details')return;
+  updateLastPriceSegment();
+  if(range.from<25) loadOlderCandles();
+}
+function reviveAssetChart(){
+  if(state.screen!=='asset-details')return;
+  const box=$('#assetChart'); if(!box)return;
+  if(!box.clientWidth){ clearTimeout(assetChartReviveTimer); assetChartReviveTimer=setTimeout(reviveAssetChart,120); return; }
+  if(assetChart && !box.querySelector('canvas')){
+    try{assetChart.remove();}catch(e){}
+    assetChart=null; assetSeries=null; assetVolumeSeries=null; assetSeriesType=null;
+  }
+  if(assetCandles.length && assetCandleKey===candleKey(selectedAssetSymbol,selectedAssetPeriod)){
+    applyAssetChartData(false);
+    if(assetChart){
+      resizeAssetChart();
+      let range=null; try{range=assetChart.timeScale().getVisibleLogicalRange();}catch(e){}
+      if(!range || range.to<0 || range.from>assetCandles.length-1){
+        try{assetChart.timeScale().fitContent();}catch(e){}
+      }
+    }
+  }else{
+    loadAssetCandles(false);
+  }
+}
+function volumeData(){
+  return assetCandles.map(c=>({time:c.time,value:Number(c.volume)||0,
+    color:c.close>=c.open?'rgba(0,230,118,.42)':'rgba(255,61,90,.42)'}));
+}
 function ensureAssetChart(){
   const box=$('#assetChart');
   if(!box || !window.LightweightCharts) return false;
@@ -3906,22 +3994,29 @@ function ensureAssetChart(){
   if(!box.clientWidth) return false;
   assetChart=LightweightCharts.createChart(box,{
     width:box.clientWidth,height:box.clientHeight||320,
-    layout:{background:{type:'solid',color:'#000000'},textColor:'#9A9996',fontSize:10,attributionLogo:false},
-    grid:{vertLines:{color:'rgba(255,255,255,.045)'},horzLines:{color:'rgba(255,255,255,.045)'}},
-    crosshair:{mode:LightweightCharts.CrosshairMode.Normal,vertLine:{color:'rgba(240,185,11,.55)',labelBackgroundColor:'#F0B90B'},horzLine:{color:'rgba(240,185,11,.55)',labelBackgroundColor:'#F0B90B'}},
-    rightPriceScale:{borderColor:'rgba(255,255,255,.08)',scaleMargins:{top:.08,bottom:.08}},
-    timeScale:{borderColor:'rgba(255,255,255,.08)',timeVisible:selectedAssetPeriod==='1H'||selectedAssetPeriod==='1D',secondsVisible:false,rightOffset:4,barSpacing:7,minBarSpacing:2},
+    layout:{background:{type:'solid',color:'#000000'},textColor:'#C9C6BE',fontSize:11,attributionLogo:false},
+    grid:{vertLines:{color:'rgba(255,255,255,.07)'},horzLines:{color:'rgba(255,255,255,.07)'}},
+    crosshair:{mode:LightweightCharts.CrosshairMode.Normal,vertLine:{color:'rgba(240,185,11,.75)',width:1,style:LightweightCharts.LineStyle.Dashed,labelBackgroundColor:'#F0B90B',labelVisible:true},horzLine:{color:'rgba(240,185,11,.75)',width:1,style:LightweightCharts.LineStyle.Dashed,labelBackgroundColor:'#F0B90B',labelVisible:true}},
+    rightPriceScale:{borderColor:'rgba(255,255,255,.16)',scaleMargins:{top:.07,bottom:.16},entireTextOnly:true},
+    timeScale:{borderColor:'rgba(255,255,255,.16)',timeVisible:selectedAssetPeriod==='1H'||selectedAssetPeriod==='1D',secondsVisible:false,rightOffset:5,barSpacing:8,minBarSpacing:1.5,fixLeftEdge:false,fixRightEdge:false,lockVisibleTimeRangeOnResize:true},
     handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:true},
     handleScale:{axisPressedMouseMove:true,mouseWheel:true,pinch:true},
     kineticScroll:{touch:true,mouse:true},
     localization:{locale:chartLocale(),priceFormatter:v=>fmtPrice(v).replace('$','')}
   });
-  if(window.ResizeObserver) new ResizeObserver(()=>resizeAssetChart()).observe(box);
+  try{assetChart.timeScale().subscribeVisibleLogicalRangeChange(onVisibleRangeChange);}catch(e){}
+  try{assetChart.subscribeCrosshairMove(param=>{
+    if(!param||!param.time||!assetSeries){ if(assetCandles.length)setOhlcReadout(assetCandles[assetCandles.length-1]); return; }
+    const d=param.seriesData&&param.seriesData.get(assetSeries);
+    const c=assetCandles.find(x=>x.time===param.time)||(d&&d.open!=null?d:null);
+    if(c)setOhlcReadout(c);
+  });}catch(e){}
+  if(window.ResizeObserver) new ResizeObserver(()=>{ if(box.clientWidth)resizeAssetChart(); }).observe(box);
   return true;
 }
 function resizeAssetChart(){
   const box=$('#assetChart');
-  if(assetChart && box && box.clientWidth) assetChart.applyOptions({width:box.clientWidth,height:box.clientHeight||320});
+  if(assetChart && box && box.clientWidth){ assetChart.applyOptions({width:box.clientWidth,height:box.clientHeight||320}); requestAnimationFrame(updateLastPriceSegment); }
   else if(state.screen==='asset-details' && assetCandles.length) applyAssetChartData(false);
 }
 function createAssetSeries(){
@@ -3929,13 +4024,16 @@ function createAssetSeries(){
   let range=null;
   try{ range=assetChart.timeScale().getVisibleLogicalRange(); }catch(e){}
   if(assetSeries){ try{assetChart.removeSeries(assetSeries);}catch(e){} assetSeries=null; }
+  if(assetVolumeSeries){ try{assetChart.removeSeries(assetVolumeSeries);}catch(e){} assetVolumeSeries=null; }
   if(selectedChartType==='line'){
-    assetSeries=assetChart.addLineSeries({color:'#F0B90B',lineWidth:2,priceLineColor:'#F0B90B',crosshairMarkerBackgroundColor:'#F0B90B'});
+    assetSeries=assetChart.addLineSeries({color:'#F0B90B',lineWidth:2,priceLineVisible:false,lastValueVisible:true,crosshairMarkerBackgroundColor:'#F0B90B'});
   }else if(selectedChartType==='area'){
-    assetSeries=assetChart.addAreaSeries({lineColor:'#F0B90B',topColor:'rgba(240,185,11,.38)',bottomColor:'rgba(240,185,11,0)',lineWidth:2,priceLineColor:'#F0B90B',crosshairMarkerBackgroundColor:'#F0B90B'});
+    assetSeries=assetChart.addAreaSeries({lineColor:'#F0B90B',topColor:'rgba(240,185,11,.38)',bottomColor:'rgba(240,185,11,0)',lineWidth:2,priceLineVisible:false,lastValueVisible:true,crosshairMarkerBackgroundColor:'#F0B90B'});
   }else{
-    assetSeries=assetChart.addCandlestickSeries({upColor:'#49C98B',downColor:'#E36B7B',borderUpColor:'#49C98B',borderDownColor:'#E36B7B',wickUpColor:'#49C98B',wickDownColor:'#E36B7B',priceLineColor:'#F0B90B'});
+    assetSeries=assetChart.addCandlestickSeries({upColor:'#00E676',downColor:'#FF1744',borderVisible:true,borderUpColor:'#00E676',borderDownColor:'#FF1744',wickVisible:true,wickUpColor:'#00E676',wickDownColor:'#FF1744',priceLineVisible:false,lastValueVisible:true});
   }
+  assetVolumeSeries=assetChart.addHistogramSeries({priceFormat:{type:'volume'},priceScaleId:'madar-volume',priceLineVisible:false,lastValueVisible:false});
+  try{assetChart.priceScale('madar-volume').applyOptions({scaleMargins:{top:.84,bottom:0},visible:false});}catch(e){}
   assetSeriesType=selectedChartType;
   if(range) assetChart.__madarRestoreRange=range;
 }
@@ -3951,6 +4049,9 @@ function applyAssetChartData(fit){
   assetChart.applyOptions({localization:{locale:chartLocale(),priceFormatter:v=>fmtPrice(v).replace('$','')},
     timeScale:{timeVisible:selectedAssetPeriod==='1H'||selectedAssetPeriod==='1D',secondsVisible:false}});
   assetSeries.setData(seriesData());
+  if(assetVolumeSeries)assetVolumeSeries.setData(volumeData());
+  setOhlcReadout(assetCandles[assetCandles.length-1]);
+  requestAnimationFrame(updateLastPriceSegment);
   if(assetChart.__madarRestoreRange){ try{assetChart.timeScale().setVisibleLogicalRange(assetChart.__madarRestoreRange);}catch(e){} assetChart.__madarRestoreRange=null; }
   else if(fit) assetChart.timeScale().fitContent();
   setAssetChartEmpty('');
@@ -3963,7 +4064,7 @@ function updateAssetChartStats(){
   $('#assetLow').textContent=fmtPrice(Math.min.apply(null,assetCandles.map(c=>c.low)));
   const cfg=CHART_PERIODS[selectedAssetPeriod]||CHART_PERIODS['1D'];
   const cs=$('#assetChartStatus');
-  if(cs)cs.textContent='شموع حقيقية من '+(assetCandleSource||'Binance')+' · '+selectedAssetPeriod+' · '+cfg.interval;
+  if(cs)cs.textContent='شموع حقيقية من '+(assetCandleSource||'Binance')+' · '+selectedAssetPeriod+' · '+cfg.interval+' · '+assetCandles.length+' شمعة'+(assetHistoryExhausted?' · وصلت لبداية التاريخ المتاح':' · اسحب لليسار لتحميل الأقدم');
 }
 function updateLiveCandle(price,atMs){
   price=Number(price); if(!Number.isFinite(price)||price<=0||!assetCandles.length) return;
@@ -3978,7 +4079,7 @@ function updateLiveCandle(price,atMs){
     last.close=price; last.high=Math.max(last.high,price); last.low=Math.min(last.low,price);
   }
   if(assetSeries && state.screen==='asset-details'){
-    try{ assetSeries.update(selectedChartType==='candles'?last:{time:last.time,value:last.close}); }catch(e){}
+    try{ assetSeries.update(selectedChartType==='candles'?last:{time:last.time,value:last.close}); if(assetVolumeSeries)assetVolumeSeries.update({time:last.time,value:Number(last.volume)||0,color:last.close>=last.open?'rgba(0,230,118,.42)':'rgba(255,61,90,.42)'}); setOhlcReadout(last); updateLastPriceSegment(); }catch(e){}
   }
   updateAssetChartStats();
 }
@@ -4017,7 +4118,7 @@ function connectAssetKline(){
       const last=assetCandles[assetCandles.length-1];
       if(candle.time===last.time) assetCandles[assetCandles.length-1]=candle;
       else if(candle.time>last.time) assetCandles.push(candle);
-      if(assetSeries){ try{assetSeries.update(selectedChartType==='candles'?candle:{time:candle.time,value:candle.close});}catch(e){} }
+      if(assetSeries){ try{assetSeries.update(selectedChartType==='candles'?candle:{time:candle.time,value:candle.close}); if(assetVolumeSeries)assetVolumeSeries.update({time:candle.time,value:Number(candle.volume)||0,color:candle.close>=candle.open?'rgba(0,230,118,.42)':'rgba(255,61,90,.42)'}); setOhlcReadout(candle); updateLastPriceSegment();}catch(e){} }
       updateAssetChartStats();
     }
     const m=marketsData.find(x=>x.symbol===selectedAssetSymbol);
