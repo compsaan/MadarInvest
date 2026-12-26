@@ -59,10 +59,13 @@ import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialException
 import androidx.lifecycle.lifecycleScope
-import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import java.util.concurrent.atomic.AtomicBoolean
+import com.google.android.gms.common.ConnectionResult
+import com.google.android.gms.common.GoogleApiAvailability
 
 class MainActivity : ComponentActivity() {
 
@@ -89,6 +92,7 @@ class MainActivity : ComponentActivity() {
     private var lastBackPress = 0L
     private var fileCallback: ValueCallback<Array<Uri>>? = null
     private var openBellOnLoad = false
+    private val googleSignInInFlight = AtomicBoolean(false)
 
     private val filePicker = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -720,65 +724,88 @@ class MainActivity : ComponentActivity() {
     inner class SessionBridge(private val ctx: Context) {
         private fun prefs() = ctx.getSharedPreferences("madar_session_store", Context.MODE_PRIVATE)
         @JavascriptInterface fun startGoogleSignIn(nonce: String) {
+            // Explicit button flow only: GetSignInWithGoogleOption opens the
+            // account chooser immediately on tap. The GetGoogleIdOption
+            // bottom-sheet flow is intentionally NOT tried first: on this
+            // device/Play-services combination it never presented UI and
+            // never returned, so the fallback was unreachable and the web
+            // button stayed on its loading indicator.
+            if (!googleSignInInFlight.compareAndSet(false, true)) return
             runOnUiThread {
                 lifecycleScope.launch {
                     fun reportError(code: String, detail: String) {
-                        android.util.Log.w("MadarGoogle", "$code: $detail")
-                        webView.evaluateJavascript(
-                            "window.__madarGoogleError && window.__madarGoogleError(" +
-                                JSONObject.quote(code) + "," + JSONObject.quote(detail) + ")", null
-                        )
+                        val safeDetail = detail.replace(Regex("[\\r\\n]"), " ").take(240)
+                        android.util.Log.w("MadarGoogle", "$code: $safeDetail")
+                        if (!isFinishing && !isDestroyed) {
+                            webView.evaluateJavascript(
+                                "window.__madarGoogleError && window.__madarGoogleError(" +
+                                    JSONObject.quote(code) + "," + JSONObject.quote(safeDetail) + ")", null
+                            )
+                        }
                     }
-                    suspend fun attempt(option: androidx.credentials.CredentialOption): String {
+                    try {
+                        if (nonce.isBlank()) {
+                            reportError("missing_nonce", "empty nonce from platform")
+                            return@launch
+                        }
+                        if (isFinishing || isDestroyed) {
+                            reportError("activity_not_ready", "activity finishing or destroyed")
+                            return@launch
+                        }
+                        val playStatus = GoogleApiAvailability.getInstance()
+                            .isGooglePlayServicesAvailable(this@MainActivity)
+                        if (playStatus != ConnectionResult.SUCCESS) {
+                            reportError(
+                                "play_services_unavailable",
+                                "status=" + playStatus + " " +
+                                    (GoogleApiAvailability.getInstance()
+                                        .getErrorString(playStatus) ?: "")
+                            )
+                            return@launch
+                        }
+                        val option = GetSignInWithGoogleOption.Builder(GOOGLE_WEB_CLIENT_ID)
+                            .setNonce(nonce)
+                            .build()
                         val request = GetCredentialRequest.Builder()
                             .addCredentialOption(option)
                             .build()
-                        val result = CredentialManager.create(this@MainActivity)
-                            .getCredential(this@MainActivity, request)
+                        // Hard native ceiling: even if Play services never
+                        // presents UI and never calls back, control returns
+                        // to the page and the button is restored.
+                        val result = withTimeoutOrNull(60_000L) {
+                            CredentialManager.create(this@MainActivity)
+                                .getCredential(this@MainActivity, request)
+                        }
+                        if (result == null) {
+                            reportError(
+                                "timeout",
+                                "no account selection within 60s (chooser did not open or was left open)"
+                            )
+                            return@launch
+                        }
                         val credential = result.credential
                         if (credential.type != GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
-                            throw IllegalStateException("unexpected credential type: " + credential.type)
+                            reportError("unexpected_credential", credential.type)
+                            return@launch
                         }
-                        return GoogleIdTokenCredential.createFrom(credential.data).idToken
-                    }
-                    try {
-                        val token = try {
-                            attempt(
-                                GetGoogleIdOption.Builder()
-                                    .setFilterByAuthorizedAccounts(false)
-                                    .setServerClientId(GOOGLE_WEB_CLIENT_ID)
-                                    .setAutoSelectEnabled(false)
-                                    .setNonce(nonce)
-                                    .build()
-                            )
-                        } catch (e: GetCredentialCancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            // The bottom-sheet Google ID flow can fail silently on
-                            // some devices/Play services builds (no account UI at
-                            // all). Fall back to the explicit Sign-in-with-Google
-                            // button flow, which opens the full account chooser.
-                            android.util.Log.w(
-                                "MadarGoogle",
-                                "GetGoogleIdOption failed, trying SignInWithGoogle: " +
-                                    e.javaClass.simpleName + ": " + e.message
-                            )
-                            attempt(
-                                GetSignInWithGoogleOption.Builder(GOOGLE_WEB_CLIENT_ID)
-                                    .setNonce(nonce)
-                                    .build()
+                        val token = GoogleIdTokenCredential.createFrom(credential.data).idToken
+                        if (!isFinishing && !isDestroyed) {
+                            webView.evaluateJavascript(
+                                "window.__madarGoogleCredential && window.__madarGoogleCredential(" +
+                                    JSONObject.quote(token) + ")", null
                             )
                         }
-                        webView.evaluateJavascript(
-                            "window.__madarGoogleCredential && window.__madarGoogleCredential(" +
-                                JSONObject.quote(token) + ")", null
-                        )
                     } catch (e: GetCredentialCancellationException) {
                         reportError("cancelled", e.javaClass.simpleName + ": " + e.message)
                     } catch (e: GetCredentialException) {
-                        reportError("failed", e.type + ": " + e.message)
+                        // e.type is the stable diagnostic (e.g.
+                        // android.credentials.GetCredentialException.TYPE_NO_CREDENTIAL);
+                        // surface it to the page instead of a bare "failed".
+                        reportError(e.type ?: "get_credential_failed", e.message ?: "")
                     } catch (e: Exception) {
                         reportError("failed", e.javaClass.simpleName + ": " + e.message)
+                    } finally {
+                        googleSignInInFlight.set(false)
                     }
                 }
             }
