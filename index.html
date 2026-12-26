@@ -15,7 +15,9 @@
   --radius:24px; --radius-sm:16px;
   --font:"Cairo","IBM Plex Sans Arabic","Segoe UI",Tahoma,system-ui,-apple-system,sans-serif;
 }
-*{box-sizing:border-box;margin:0;padding:0}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+button,a,input,label,select,textarea{-webkit-tap-highlight-color:transparent}
+*:focus:not(:focus-visible){outline:none}
 html{scroll-behavior:smooth;background:#000;overscroll-behavior-y:none}
 body{
   font-family:var(--font);background:var(--bg);color:var(--text);
@@ -494,9 +496,11 @@ html[dir="ltr"] #screen-welcome .welcome-footer div{justify-content:flex-start}
 #screen-welcome .welcome-email.invalid{border-color:#E36B7B}
 #screen-welcome .welcome-email-error{display:none;color:#E36B7B;font-size:12px;margin-top:7px;text-align:start}
 #screen-welcome .welcome-email-error.show{display:block}
-#screen-welcome .welcome-consent{margin:12px 0 0;white-space:normal;align-items:flex-start;font-size:11.5px;line-height:1.7;text-align:start}
-#screen-welcome .welcome-consent .link-btn{padding:0;font-size:11.5px;min-height:0;color:var(--welcome-gold)}
-#screen-welcome .welcome-consent input[type=checkbox]{margin-top:1px}
+#screen-welcome .welcome-consent{margin:12px 0 0;white-space:nowrap;align-items:center;gap:7px;font-size:11px;line-height:1.4;text-align:start;max-width:100%}
+#screen-welcome .welcome-consent>span{min-width:0;white-space:nowrap}
+#screen-welcome .welcome-consent .link-btn{padding:0;font-size:inherit;min-height:0;color:var(--welcome-gold);white-space:nowrap}
+#screen-welcome .welcome-consent input[type=checkbox]{width:19px;height:19px;border-radius:6px;margin:0}
+#screen-welcome .welcome-consent input[type=checkbox]:checked::after{font-size:12px}
 #screen-welcome .welcome-consent input[type=checkbox].warn{border-color:#E36B7B;box-shadow:0 0 0 1px #E36B7B}
 #screen-welcome .welcome-terms-warn{display:none;color:#E36B7B;font-size:12px;font-weight:600;margin-top:8px;text-align:start}
 #screen-welcome .welcome-terms-warn.show{display:block}
@@ -585,7 +589,7 @@ html[dir="ltr"] #screen-welcome .welcome-footer div{justify-content:flex-start}
       <p class="welcome-email-error" id="welcomeEmailError">أدخل بريدًا إلكترونيًا صحيحًا</p>
       <div class="check-row welcome-consent">
         <input type="checkbox" id="welcomeTerms">
-        <span><label for="welcomeTerms" style="display:inline;font-weight:400;margin:0">من خلال إنشاء الحساب، أوافق على</label> <button type="button" class="link-btn" data-legal="terms">شروط الاستخدام</button> و<button type="button" class="link-btn" data-legal="privacy">سياسة الخصوصية</button></span>
+        <span><label for="welcomeTerms" style="display:inline;font-weight:400;margin:0">من خلال إنشاء الحساب، أوافق على</label> <button type="button" class="link-btn" data-legal="terms">شروط الاستخدام</button> و <button type="button" class="link-btn" data-legal="privacy">سياسة الخصوصية</button></span>
       </div>
       <p class="welcome-terms-warn" id="welcomeTermsWarn" role="alert">وافق على شروط الاستخدام وسياسة الخصوصية</p>
       <button class="btn btn-primary" type="submit" id="welcomeCreateBtn">إنشاء حساب</button>
@@ -2346,6 +2350,19 @@ var obs=new MutationObserver(function(muts){
     m.addedNodes&&m.addedNodes.forEach(function(n){ if(n.nodeType===3) translateTextNode(n); else if(n.nodeType===1) translateAll(n); });
   });
 });
+function fitWelcomeConsent(){
+  var row=document.querySelector('#screen-welcome .welcome-consent');
+  if(!row) return;
+  row.style.fontSize='11px';
+  var span=row.querySelector('span'), box=row.querySelector('input[type=checkbox]');
+  if(!span||!box||!row.clientWidth) return;
+  for(var i=0;i<4;i++){
+    var need=box.getBoundingClientRect().width+7+Math.max(span.scrollWidth,span.getBoundingClientRect().width);
+    if(need<=row.clientWidth) break;
+    var cur=parseFloat(row.style.fontSize)||11;
+    row.style.fontSize=Math.max(6,cur*(row.clientWidth/need)*0.98)+'px';
+  }
+}
 function apply(lang,manual){
   if(!LANGS.some(function(l){return l[0]===lang;})) lang='ar';
   cur=lang;
@@ -2355,6 +2372,7 @@ function apply(lang,manual){
   var wl=document.getElementById('welcomeLangName');
   if(wl) wl.textContent=(LANGS.filter(function(l){return l[0]===lang;})[0]||LANGS[0])[1];
   translateAll(document.body);
+  fitWelcomeConsent();
   if(manual){ try{localStorage.setItem('madar_language',lang);}catch(e){} }
 }
 window.__madarSetLang=function(l){apply(l,true);};
@@ -2389,6 +2407,7 @@ function init(){
   }
   var saved=null; try{saved=localStorage.getItem('madar_language');}catch(e){}
   apply(saved||deviceLang(),false);
+  window.addEventListener('resize',fitWelcomeConsent);
   obs.observe(document.body,{childList:true,subtree:true,characterData:true});
 }
 if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',init); else init();
