@@ -1845,6 +1845,7 @@ html[dir="ltr"] #screen-home .home-referral-copy,html[dir="ltr"] #screen-asset-d
     <button class="asset-period" data-period="1W" aria-pressed="false">1W</button><button class="asset-period" data-period="1M" aria-pressed="false">1M</button>
     <button class="asset-period" data-period="1Y" aria-pressed="false">1Y</button><button class="asset-period" data-period="ALL" aria-pressed="false">ALL</button>
   </div>
+  <div class="asset-periods asset-timeframes" role="group" aria-label="إطار الشمعة"><span style="align-self:center;color:#9A9996;font-size:10px">الشمعة</span><button class="asset-period" data-timeframe="15m" aria-pressed="false">15m</button><button class="asset-period" data-timeframe="30m" aria-pressed="false">30m</button><button class="asset-period" data-timeframe="1h" aria-pressed="false">1h</button><button class="asset-period" data-timeframe="2h" aria-pressed="false">2h</button><button class="asset-period" data-timeframe="4h" aria-pressed="false">4h</button><button class="asset-period" data-timeframe="1d" aria-pressed="false">1d</button><button class="asset-period" data-timeframe="1w" aria-pressed="false">1w</button></div>
   <p class="asset-chart-status" id="assetChartStatus">المتاح من المصدر: سجل 24 ساعة بعينات ساعية</p>
   <div class="asset-stats">
     <div><span>أعلى سعر في الرسم</span><b id="assetHigh">—</b></div>
@@ -3799,6 +3800,10 @@ $('#dashboardRetry').addEventListener('click', refreshDashboard);
 let selectedAssetSymbol = 'BTC';
 let selectedAssetPeriod = '1D';
 let selectedChartType = 'candles';
+let selectedChartTimeframe = '15m';
+const CHART_TIMEFRAME_SECONDS={'15m':900,'30m':1800,'1h':3600,'2h':7200,'4h':14400,'1d':86400,'1w':604800};
+const PERIOD_DEFAULT_TIMEFRAME={'1H':'15m','1D':'15m','1W':'1h','1M':'4h','1Y':'1d','ALL':'1w'};
+const PERIOD_SPAN_SECONDS={'1H':3600,'1D':86400,'1W':604800,'1M':2592000,'1Y':31536000,'ALL':315360000};
 try {
   const savedAsset = localStorage.getItem('madar_last_asset');
   if (savedAsset && /^[A-Z0-9]{2,12}$/.test(savedAsset)) selectedAssetSymbol = savedAsset;
@@ -3806,8 +3811,10 @@ try {
   if (['1H','1D','1W','1M','1Y','ALL'].includes(savedPeriod)) selectedAssetPeriod = savedPeriod;
   const savedType = localStorage.getItem('madar_chart_type');
   if (['candles','line','area'].includes(savedType)) selectedChartType = savedType;
+  const savedTf = localStorage.getItem('madar_chart_timeframe');
+  selectedChartTimeframe = ['15m','30m','1h','2h','4h','1d','1w'].includes(savedTf) ? savedTf : (PERIOD_DEFAULT_TIMEFRAME[selectedAssetPeriod]||'15m');
 } catch (e) {}
-function persistAssetChoice(){ try{localStorage.setItem('madar_last_asset',selectedAssetSymbol);localStorage.setItem('madar_chart_period',selectedAssetPeriod);localStorage.setItem('madar_chart_type',selectedChartType);}catch(e){} }
+function persistAssetChoice(){ try{localStorage.setItem('madar_last_asset',selectedAssetSymbol);localStorage.setItem('madar_chart_period',selectedAssetPeriod);localStorage.setItem('madar_chart_type',selectedChartType);localStorage.setItem('madar_chart_timeframe',selectedChartTimeframe);}catch(e){} }
 const confirmedWatchlist = new Set();
 function watchlistStorageKey(){const p=state.profile;return 'madar_watchlist_'+String((p&&(p.user_id||p.email))||'guest');}
 function saveWatchlistLocal(){try{localStorage.setItem(watchlistStorageKey(),JSON.stringify(Array.from(confirmedWatchlist)));}catch(e){}}
@@ -3832,13 +3839,18 @@ const CHART_PERIODS = {
   '1Y': { interval:'1d', limit:365, seconds:86400 },
   'ALL': { interval:'1w', limit:1000, seconds:604800 }
 };
+function chartCfg(){
+  const seconds=CHART_TIMEFRAME_SECONDS[selectedChartTimeframe]||900;
+  const span=PERIOD_SPAN_SECONDS[selectedAssetPeriod]||86400;
+  return {interval:selectedChartTimeframe,seconds:seconds,limit:Math.max(120,Math.min(1000,Math.ceil(span/seconds)))};
+}
 const candleCache = new Map();
 const candleLoading = new Map();
 let assetChart = null, assetSeries = null, assetSeriesType = null, assetVolumeSeries = null;
 let assetHistoryLoading=false, assetHistoryExhausted=false, assetChartReviveTimer=null;
 let assetCandles = [], assetCandleKey = '', assetCandleSource = '';
 let coinPickerFilter = 'all';
-function candleKey(symbol,period){ return symbol+'|'+period; }
+function candleKey(symbol,period){ return symbol+'|'+period+'|'+selectedChartTimeframe; }
 function normalizeCandles(raw){
   const byTime = new Map();
   (Array.isArray(raw)?raw:[]).forEach(k=>{
@@ -3853,7 +3865,7 @@ function normalizeCandles(raw){
   return Array.from(byTime.values()).sort((a,b)=>a.time-b.time);
 }
 async function fetchCandlesDirect(symbol,period,endTime,limit){
-  const cfg=CHART_PERIODS[period]||CHART_PERIODS['1D'];
+  const cfg=chartCfg();
   const q='symbol='+encodeURIComponent(symbol)+'USDT&interval='+cfg.interval+'&limit='+(limit||cfg.limit)+(endTime?'&endTime='+Math.floor(endTime):'');
   const urls=['https://data-api.binance.vision/api/v3/klines?'+q,'https://api.binance.us/api/v3/klines?'+q];
   let lastErr=null;
@@ -3877,7 +3889,7 @@ async function loadAssetCandles(force){
   const job=(async()=>{
     let result=null;
     try{
-      const d=await api('getAssetHistory',{symbol:symbol,period:period});
+      const d=await api('getAssetHistory',{symbol:symbol,period:period,interval:selectedChartTimeframe,limit:chartCfg().limit});
       const candles=normalizeCandles(d&&d.candles);
       if(candles.length>=2) result={candles:candles,source:(d&&d.source)||'Binance'};
     }catch(e){}
@@ -3923,7 +3935,7 @@ async function loadOlderCandles(){
   try{
     let result=null;
     try{
-      const d=await api('getAssetHistory',{symbol:symbol,period:period,end_time:endTime,limit:limit});
+      const d=await api('getAssetHistory',{symbol:symbol,period:period,interval:selectedChartTimeframe,end_time:endTime,limit:limit});
       const candles=normalizeCandles(d&&d.candles);
       if(candles.length) result={candles:candles,source:(d&&d.source)||'Binance'};
     }catch(e){}
@@ -4062,17 +4074,17 @@ function updateAssetChartStats(){
   if(!assetCandles.length) return;
   $('#assetHigh').textContent=fmtPrice(Math.max.apply(null,assetCandles.map(c=>c.high)));
   $('#assetLow').textContent=fmtPrice(Math.min.apply(null,assetCandles.map(c=>c.low)));
-  const cfg=CHART_PERIODS[selectedAssetPeriod]||CHART_PERIODS['1D'];
+  const cfg=chartCfg();
   const cs=$('#assetChartStatus');
-  if(cs)cs.textContent='شموع حقيقية من '+(assetCandleSource||'Binance')+' · '+selectedAssetPeriod+' · '+cfg.interval+' · '+assetCandles.length+' شمعة'+(assetHistoryExhausted?' · وصلت لبداية التاريخ المتاح':' · اسحب لليسار لتحميل الأقدم');
+  if(cs)cs.textContent='شموع حقيقية من '+(assetCandleSource||'Binance')+' · المدى '+selectedAssetPeriod+' · الشمعة '+cfg.interval+' · '+assetCandles.length+' شمعة'+(assetHistoryExhausted?' · وصلت لبداية التاريخ المتاح':' · اسحب لليسار لتحميل الأقدم');
 }
 function updateLiveCandle(price,atMs){
   price=Number(price); if(!Number.isFinite(price)||price<=0||!assetCandles.length) return;
   if(assetCandleKey!==candleKey(selectedAssetSymbol,selectedAssetPeriod)) return;
-  const cfg=CHART_PERIODS[selectedAssetPeriod]||CHART_PERIODS['1D'];
+  const cfg=chartCfg();
   const bucket=Math.floor((Number(atMs)||Date.now())/1000/cfg.seconds)*cfg.seconds;
   let last=assetCandles[assetCandles.length-1];
-  if(bucket>last.time){
+  if(bucket>last.time && selectedChartTimeframe!=='1w'){
     last={time:bucket,open:last.close,high:Math.max(last.close,price),low:Math.min(last.close,price),close:price,volume:0};
     assetCandles.push(last);
   }else{
@@ -4091,7 +4103,7 @@ function closeAssetKline(){
 }
 function connectAssetKline(){
   if(state.screen!=='asset-details' || document.hidden || !('WebSocket' in window)) return;
-  const cfg=CHART_PERIODS[selectedAssetPeriod]||CHART_PERIODS['1D'];
+  const cfg=chartCfg();
   const key=selectedAssetSymbol+'|'+cfg.interval;
   if(assetKlineWs && assetKlineKey===key && (assetKlineWs.readyState===0||assetKlineWs.readyState===1)) return;
   closeAssetKline(); assetKlineKey=key;
@@ -4137,6 +4149,7 @@ function connectAssetKline(){
 function syncChartControls(){
   $$('[data-period]').forEach(b=>{const on=b.dataset.period===selectedAssetPeriod;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on));});
   $$('[data-chart-type]').forEach(b=>{const on=b.dataset.chartType===selectedChartType;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on));});
+  $$('[data-timeframe]').forEach(b=>{const on=b.dataset.timeframe===selectedChartTimeframe;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on));});
 }
 function selectAsset(symbol,openChart){
   if(!marketsData.some(m=>m.symbol===symbol)) return;
@@ -4248,7 +4261,8 @@ $('#coinPickerList').addEventListener('click',e=>{
   if(pick)selectAsset(pick.dataset.pickCoin,false);
 });
 $('#coinPickerFullList').addEventListener('click',()=>{closeCoinPicker();showScreen('markets-list');});
-$$('[data-period]').forEach(btn=>btn.addEventListener('click',()=>{selectedAssetPeriod=btn.dataset.period;persistAssetChoice();syncChartControls();assetCandles=[];assetCandleKey='';loadAssetCandles(false);connectAssetKline();}));
+$$('[data-period]').forEach(btn=>btn.addEventListener('click',()=>{selectedAssetPeriod=btn.dataset.period;selectedChartTimeframe=PERIOD_DEFAULT_TIMEFRAME[selectedAssetPeriod]||selectedChartTimeframe;persistAssetChoice();syncChartControls();assetCandles=[];assetCandleKey='';assetHistoryExhausted=false;loadAssetCandles(false);connectAssetKline();}));
+$$('[data-timeframe]').forEach(btn=>btn.addEventListener('click',()=>{if(selectedChartTimeframe===btn.dataset.timeframe)return;selectedChartTimeframe=btn.dataset.timeframe;persistAssetChoice();syncChartControls();assetCandles=[];assetCandleKey='';assetHistoryExhausted=false;loadAssetCandles(false);connectAssetKline();}));
 $$('[data-chart-type]').forEach(btn=>btn.addEventListener('click',()=>{selectedChartType=btn.dataset.chartType;persistAssetChoice();syncChartControls();applyAssetChartData(false);}));
 $('#assetRefreshBtn').addEventListener('click',async()=>{const b=$('#assetRefreshBtn');b.disabled=true;try{await loadMarkets();candleCache.delete(candleKey(selectedAssetSymbol,selectedAssetPeriod));await loadAssetCandles(true);}finally{b.disabled=false;}});
 ['assetBuyBtn','assetSellBtn'].forEach(id=>$('#'+id).addEventListener('click',()=>toast('خدمة تنفيذ الشراء والبيع غير مربوطة بعد. لم يتم إرسال أي أمر أو خصم أي رصيد.')));
