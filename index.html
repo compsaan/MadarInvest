@@ -2081,6 +2081,30 @@ const TAB_OF = { home:'home', markets:'markets', 'asset-details':'markets', inve
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
 
+/* Keyboard/back coordination (app): report focused editable + visual
+   viewport shrink to native, so first phone-back closes only the
+   keyboard and second back navigates. Guarded: old app versions
+   without setKeyboardState simply skip reporting. */
+(function(){ if(window.__madarKeyboardBridgeInstalled) return; window.__madarKeyboardBridgeInstalled=true;
+  let baseline=0;
+  const viewH=()=> (window.visualViewport&&window.visualViewport.height)||window.innerHeight||0;
+  const editable=el=>{ if(!el) return false; if(el.isContentEditable) return true;
+    const tag=(el.tagName||'').toUpperCase();
+    if(tag==='TEXTAREA'||tag==='SELECT') return true; if(tag!=='INPUT') return false;
+    return ['checkbox','radio','button','submit','reset','file','hidden','image'].indexOf((el.type||'text').toLowerCase())<0; };
+  const report=()=>{ const focused=editable(document.activeElement); const h=viewH();
+    if(!focused&&h>baseline) baseline=h;
+    const likely=focused&&baseline>0&&h>0&&h<baseline*0.82;
+    try{ if(window.MadarNative&&MadarNative.setKeyboardState) MadarNative.setKeyboardState(focused,likely); }catch(e){} };
+  window.__madarBlurEditable=()=>{ try{ if(editable(document.activeElement)) document.activeElement.blur(); }catch(e){} report(); };
+  document.addEventListener('focusin',()=>{ report(); setTimeout(report,350); },true);
+  document.addEventListener('focusout',()=>setTimeout(report,60),true);
+  window.addEventListener('resize',report);
+  if(window.visualViewport) window.visualViewport.addEventListener('resize',report);
+  window.addEventListener('orientationchange',()=>{ baseline=0; setTimeout(report,350); });
+  report();
+})();
+
 /* ---------- API ---------- */
 function madarDevicePayload() { let id=''; try { if (window.MadarNative && window.MadarNative.getDeviceId) id=window.MadarNative.getDeviceId(); } catch(e) {} try { if (!id) id=localStorage.getItem('madar_device_id')||''; if (!id) { id=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():'dev-'+Date.now()+'-'+Math.random().toString(36).slice(2); } localStorage.setItem('madar_device_id',id); } catch(e) { if(!id) id='dev-'+Date.now(); } return { device_id:id, device_name:navigator.userAgent.slice(0,80), device_type:window.MadarNative?'app':'web', language:currentLang() }; }
 async function api(action, payload) {
