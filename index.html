@@ -528,7 +528,7 @@ html[dir="ltr"] #screen-welcome .welcome-footer div{justify-content:flex-start}
 .auth-flow .code-boxes{display:flex;gap:8px;justify-content:center;direction:ltr;margin:6px 0 4px}
 .auth-flow .code-box{width:48px;height:58px;border-radius:12px;border:1px solid rgba(255,255,255,.14);background:#141414;color:#fff;font-size:24px;font-weight:700;text-align:center}
 .auth-flow .code-box:focus{outline:none;border-color:#F0B90B}
-.auth-flow .code-box.invalid{border-color:#E36B7B}
+.auth-flow .code-box.invalid{border-color:#E36B7B} .auth-flow #authCodeError{text-align:center;color:#FF7A8A;font-size:13.5px;font-weight:650;line-height:1.6;margin-top:10px}
 .auth-flow .resend-row{display:flex;align-items:center;justify-content:center;gap:8px;margin:14px 0 18px;font-size:13px;color:var(--muted)}
 .auth-flow .resend-row .link-btn{color:#F0B90B;padding:6px 0;min-height:36px}
 .auth-flow .resend-row .link-btn:disabled{color:var(--muted);opacity:.6}
@@ -969,14 +969,14 @@ html[dir="ltr"] #screen-auth-password #authPasswordSubmit .login-arrow{transform
     <div class="form-msg" id="authCodeMsg" role="alert"></div>
     <div class="field" data-field="code">
       <div class="code-boxes" id="authCodeBoxes">
-        <input class="code-box" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="1" aria-label="رمز التحقق">
-        <input class="code-box" type="text" inputmode="numeric" maxlength="1" aria-label="رمز التحقق">
-        <input class="code-box" type="text" inputmode="numeric" maxlength="1" aria-label="رمز التحقق">
-        <input class="code-box" type="text" inputmode="numeric" maxlength="1" aria-label="رمز التحقق">
-        <input class="code-box" type="text" inputmode="numeric" maxlength="1" aria-label="رمز التحقق">
-        <input class="code-box" type="text" inputmode="numeric" maxlength="1" aria-label="رمز التحقق">
+        <input class="code-box" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*" aria-label="رمز التحقق">
+        <input class="code-box" type="text" inputmode="numeric" autocomplete="off" maxlength="6" pattern="[0-9]*" aria-label="رمز التحقق">
+        <input class="code-box" type="text" inputmode="numeric" autocomplete="off" maxlength="6" pattern="[0-9]*" aria-label="رمز التحقق">
+        <input class="code-box" type="text" inputmode="numeric" autocomplete="off" maxlength="6" pattern="[0-9]*" aria-label="رمز التحقق">
+        <input class="code-box" type="text" inputmode="numeric" autocomplete="off" maxlength="6" pattern="[0-9]*" aria-label="رمز التحقق">
+        <input class="code-box" type="text" inputmode="numeric" autocomplete="off" maxlength="6" pattern="[0-9]*" aria-label="رمز التحقق">
       </div>
-      <p class="field-error">أدخل الرمز المكوّن من 6 أرقام</p>
+      <p class="field-error" id="authCodeError" role="alert" aria-live="polite">أدخل الرمز المكوّن من 6 أرقام</p>
     </div>
     <div class="resend-row"><span>لم يصل الرمز؟</span><button type="button" class="link-btn" id="authResendBtn">إعادة الإرسال بعد 1:00</button></div>
     <button class="btn btn-primary" type="submit" id="authCodeSubmit"><span>متابعة</span><svg class="icon login-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5"/><path d="m11 6-6 6 6 6"/></svg></button>
@@ -2149,6 +2149,7 @@ $('#welcomeAuthForm').addEventListener('submit', async e => {
     } else {
       clearMsg('authCodeMsg');
       $$('#authCodeBoxes .code-box').forEach(b => { b.value = ''; b.classList.remove('invalid'); });
+      authCodeAutoSubmitted = '';
       showScreen('auth-code');
       startAuthCountdown(60);
       setTimeout(() => { const f = $('#authCodeBoxes .code-box'); if (f) f.focus(); }, 60);
@@ -2171,23 +2172,108 @@ $('#welcomeAuthForm').addEventListener('submit', async e => {
   } finally { setLoading(btn, false); }
 });
 
-/* code boxes: auto-advance, backspace, paste */
+/* code boxes: paste/autofill distribution, auto-advance, backspace, auto-submit */
 const codeBoxes = $$('#authCodeBoxes .code-box');
+let authCodeSubmitting = false;
+let authCodeAutoSubmitted = '';
+function normalizeCodeDigits(value) {
+  return String(value == null ? '' : value)
+    .replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+    .replace(/[۰-۹]/g, d => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
+    .replace(/\D/g, '');
+}
+function currentAuthCode() { return codeBoxes.map(b => normalizeCodeDigits(b.value).slice(0, 1)).join(''); }
+function clearAuthCodeError() {
+  const form = $('#authCodeForm');
+  if (form) markField(form, 'code', true);
+  codeBoxes.forEach(b => b.classList.remove('invalid'));
+}
+function showAuthCodeError(message) {
+  const form = $('#authCodeForm');
+  const error = $('#authCodeError');
+  if (error) error.textContent = message;
+  if (form) markField(form, 'code', false);
+  codeBoxes.forEach(b => b.classList.add('invalid'));
+}
+function maybeAutoSubmitAuthCode() {
+  const code = currentAuthCode();
+  if (!validCode(code) || authCodeSubmitting || authCodeAutoSubmitted === code) return;
+  authCodeAutoSubmitted = code;
+  const form = $('#authCodeForm');
+  if (!form) return;
+  if (typeof form.requestSubmit === 'function') form.requestSubmit();
+  else form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+}
+function fillAuthCode(value, startIndex) {
+  let digits = normalizeCodeDigits(value);
+  if (!digits) return false;
+  let start = Number.isInteger(startIndex) ? startIndex : 0;
+  if (digits.length >= codeBoxes.length) {
+    digits = digits.slice(0, codeBoxes.length);
+    start = 0;
+    codeBoxes.forEach(b => { b.value = ''; });
+  } else {
+    digits = digits.slice(0, codeBoxes.length - start);
+  }
+  digits.split('').forEach((d, j) => {
+    const box = codeBoxes[start + j];
+    if (box) { box.value = d; box.classList.remove('invalid'); }
+  });
+  clearAuthCodeError();
+  const next = codeBoxes[Math.min(start + digits.length, codeBoxes.length - 1)];
+  if (next) { next.focus(); if (next.select) next.select(); }
+  maybeAutoSubmitAuthCode();
+  return true;
+}
 codeBoxes.forEach((box, i) => {
-  box.addEventListener('input', () => {
-    box.value = box.value.replace(/\D/g, '').slice(-1);
+  box.addEventListener('focus', () => { if (box.value && box.select) box.select(); });
+  box.addEventListener('beforeinput', e => {
+    if ((e.inputType === 'insertFromPaste' || e.inputType === 'insertReplacementText') && e.data) {
+      const digits = normalizeCodeDigits(e.data);
+      if (digits) { e.preventDefault(); fillAuthCode(digits, i); }
+    }
+  });
+  box.addEventListener('input', e => {
+    const inserted = e && e.data != null ? normalizeCodeDigits(e.data) : '';
+    const raw = normalizeCodeDigits(box.value);
+    if (inserted.length > 1 || raw.length > 1) {
+      fillAuthCode(inserted.length > 1 ? inserted : raw, i);
+      return;
+    }
+    box.value = raw.slice(-1);
     box.classList.remove('invalid');
-    if (box.value && i < codeBoxes.length - 1) codeBoxes[i + 1].focus();
+    clearAuthCodeError();
+    if (box.value && i < codeBoxes.length - 1) {
+      codeBoxes[i + 1].focus();
+      if (codeBoxes[i + 1].select) codeBoxes[i + 1].select();
+    }
+    maybeAutoSubmitAuthCode();
   });
   box.addEventListener('keydown', e => {
-    if (e.key === 'Backspace' && !box.value && i > 0) codeBoxes[i - 1].focus();
+    if (e.key === 'Backspace' && !box.value && i > 0) {
+      e.preventDefault();
+      codeBoxes[i - 1].focus();
+      if (codeBoxes[i - 1].select) codeBoxes[i - 1].select();
+    } else if (e.key === 'ArrowLeft' && i > 0) {
+      e.preventDefault(); codeBoxes[i - 1].focus();
+    } else if (e.key === 'ArrowRight' && i < codeBoxes.length - 1) {
+      e.preventDefault(); codeBoxes[i + 1].focus();
+    } else if (e.key === 'Home') {
+      e.preventDefault(); codeBoxes[0].focus();
+    } else if (e.key === 'End') {
+      e.preventDefault(); codeBoxes[codeBoxes.length - 1].focus();
+    }
   });
   box.addEventListener('paste', e => {
+    const text = ((e.clipboardData || window.clipboardData) && (e.clipboardData || window.clipboardData).getData('text')) || '';
+    const digits = normalizeCodeDigits(text);
     e.preventDefault();
-    const digits = ((e.clipboardData || window.clipboardData).getData('text') || '').replace(/\D/g, '').slice(0, 6);
-    digits.split('').forEach((d, j) => { if (codeBoxes[j]) codeBoxes[j].value = d; });
-    const next = codeBoxes[Math.min(digits.length, 5)];
-    if (next) next.focus();
+    if (digits) fillAuthCode(digits, i);
+  });
+  box.addEventListener('drop', e => {
+    const text = (e.dataTransfer && e.dataTransfer.getData('text')) || '';
+    const digits = normalizeCodeDigits(text);
+    if (digits) { e.preventDefault(); fillAuthCode(digits, i); }
   });
 });
 function startAuthCountdown(seconds) {
@@ -2216,7 +2302,11 @@ $('#authResendBtn').addEventListener('click', async () => {
   clearMsg('authCodeMsg');
   try {
     await api('startAuth', { email: pendingAuth.email, accept_terms: true, language: currentLang() });
+    authCodeAutoSubmitted = '';
+    codeBoxes.forEach(b => { b.value = ''; b.classList.remove('invalid'); });
+    clearAuthCodeError();
     startAuthCountdown(60);
+    if (codeBoxes[0]) codeBoxes[0].focus();
   } catch (err) {
     setMsg('authCodeMsg', 'error', authError(err));
     if (err && err.code === 'CODE_RESEND_TOO_SOON') startAuthCountdown(err.retryAfterSeconds || 60);
@@ -2228,22 +2318,28 @@ $('#authChangeEmailBtn').addEventListener('click', () => {
   clearInterval(authCountdown);
   pendingAuth.email = '';
   pendingAuth.setupToken = '';
+  authCodeAutoSubmitted = '';
   clearMsg('authCodeMsg');
   showScreen('welcome');
   setTimeout(() => $('#welcomeEmail').focus(), 60);
 });
 $('#authCodeForm').addEventListener('submit', async e => {
   e.preventDefault();
+  if (authCodeSubmitting) return;
   clearMsg('authCodeMsg');
-  const code = codeBoxes.map(b => b.value).join('');
+  const code = currentAuthCode();
   if (!validCode(code)) {
+    showAuthCodeError('أدخل الرمز المكوّن من 6 أرقام');
     codeBoxes.forEach(b => { if (!b.value) b.classList.add('invalid'); });
-    markField(e.target, 'code', false);
+    const firstEmpty = codeBoxes.find(b => !b.value) || codeBoxes[0];
+    if (firstEmpty) firstEmpty.focus();
     return;
   }
-  markField(e.target, 'code', true);
+  clearAuthCodeError();
   if (!pendingAuth.email) { showScreen('welcome'); return; }
   const btn = $('#authCodeSubmit');
+  authCodeSubmitting = true;
+  codeBoxes.forEach(b => { b.readOnly = true; });
   setLoading(btn, true);
   try {
     const data = await api('verifyAuthCode', { email: pendingAuth.email, code });
@@ -2254,8 +2350,16 @@ $('#authCodeForm').addEventListener('submit', async e => {
     showScreen('auth-password');
     setTimeout(() => $('#authPassword').focus(), 60);
   } catch (err) {
-    setMsg('authCodeMsg', 'error', authError(err, 'الرمز غير صحيح أو منتهٍ. اطلب رمزًا جديدًا.'));
-  } finally { setLoading(btn, false); }
+    showAuthCodeError(authError(err, 'الرمز غير صحيح أو منتهٍ. اطلب رمزًا جديدًا.'));
+    if (codeBoxes[0]) {
+      codeBoxes[0].focus();
+      if (codeBoxes[0].select) codeBoxes[0].select();
+    }
+  } finally {
+    authCodeSubmitting = false;
+    codeBoxes.forEach(b => { b.readOnly = false; });
+    setLoading(btn, false);
+  }
 });
 
 /* optional referral code: auto-filled from invite link, editable/removable */
