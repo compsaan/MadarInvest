@@ -4,6 +4,8 @@ import android.annotation.SuppressLint
 import android.app.DownloadManager
 import android.content.Context
 import android.content.Intent
+import android.content.BroadcastReceiver
+import android.content.IntentFilter
 import android.graphics.Color
 import android.net.ConnectivityManager
 import android.net.Network
@@ -82,6 +84,13 @@ class MainActivity : ComponentActivity() {
     private lateinit var updateButton: FrameLayout
     private lateinit var updateButtonText: TextView
     private lateinit var updateLoadingLines: LinearLayout
+    private lateinit var updateDownloadingRow: LinearLayout
+    private var updateDownloadId = -1L
+    private var updateSourceIndex = 0
+    private var installPromptShown = false
+    private val updateHandler = Handler(Looper.getMainLooper())
+    private val updatePoll = object : Runnable { override fun run() { pollUpdateDownload(); if (updateDownloading) updateHandler.postDelayed(this, 500) } }
+    private val updateReceiver = object : BroadcastReceiver() { override fun onReceive(c: Context?, i: Intent?) { if (i?.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L) == updateDownloadId) pollUpdateDownload() } }
     private val updateLoadingAnimators = mutableListOf<ObjectAnimator>()
     private var updateChecked = false
     private var updateDownloading = false
@@ -237,6 +246,11 @@ class MainActivity : ComponentActivity() {
         splashView = buildSplashView()
         splashShownAt = System.currentTimeMillis()
         updateView = buildUpdateView()
+        try {
+            val filter = IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE)
+            if (Build.VERSION.SDK_INT >= 33) registerReceiver(updateReceiver, filter, Context.RECEIVER_EXPORTED)
+            else registerReceiver(updateReceiver, filter)
+        } catch (e: Exception) { }
 
         val root = FrameLayout(this).apply {
             setBackgroundColor(Color.BLACK)
@@ -483,7 +497,7 @@ class MainActivity : ComponentActivity() {
                     background = GradientDrawable().apply {
                         shape = GradientDrawable.RECTANGLE
                         cornerRadius = dp(2).toFloat()
-                        setColor(Color.BLACK)
+                        setColor(yellow)
                     }
                     layoutParams = LinearLayout.LayoutParams(dp(2), dp(18)).apply {
                         if (index > 0) marginStart = dp(4)
@@ -501,16 +515,22 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
-        val updateButtonContent = LinearLayout(this).apply {
+        updateDownloadingRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
             layoutDirection = View.LAYOUT_DIRECTION_RTL
-            isClickable = false; isFocusable = false
-            layoutParams = FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
-            )
-            addView(updateButtonText); addView(updateLoadingLines)
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(22) }
+            addView(TextView(this@MainActivity).apply {
+                text = "جارٍ التنزيل…"
+                setTextColor(Color.WHITE); textSize = 17f
+                typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER
+            })
+            addView(updateLoadingLines)
         }
+        updateButtonText.text = "تثبيت الآن"
         updateButton = FrameLayout(this).apply {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
@@ -518,10 +538,15 @@ class MainActivity : ComponentActivity() {
                 setColor(yellow)
             }
             isClickable = true; isFocusable = true
+            visibility = View.GONE
             layoutParams = LinearLayout.LayoutParams(dp(240), dp(54))
                 .apply { topMargin = dp(26) }
-            addView(updateButtonContent)
-            setOnClickListener { downloadUpdate() }
+            addView(updateButtonText.apply {
+                layoutParams = FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+                )
+            })
+            setOnClickListener { downloadedApk?.let { installApk(it) } }
         }
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -534,7 +559,7 @@ class MainActivity : ComponentActivity() {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
             )
             addView(logo); addView(name); addView(title); addView(updateVersionText)
-            addView(body); addView(updateProgress); addView(updateStatusText); addView(updateButton)
+            addView(body); addView(updateProgress); addView(updateStatusText); addView(updateDownloadingRow); addView(updateButton)
         }
     }
 
@@ -579,12 +604,14 @@ class MainActivity : ComponentActivity() {
                     updateVersionText.text = "الإصدار " + latest
                     updateView.visibility = View.VISIBLE
                     updateView.bringToFront()
+                    startOrReattachUpdateDownload()
                 }
             }
         }.start()
     }
 
     private fun setUpdateLoading(loading: Boolean) {
+        updateDownloadingRow.visibility = if (loading) View.VISIBLE else View.GONE
         updateLoadingLines.visibility = if (loading) View.VISIBLE else View.GONE
         updateLoadingAnimators.forEach { animator ->
             if (loading) { if (!animator.isStarted) animator.start() }
@@ -592,72 +619,126 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun downloadUpdate() {
-        downloadedApk?.let { installApk(it); return }
-        if (updateDownloading) return
-        updateDownloading = true
-        updateButton.isEnabled = false
-        updateButtonText.text = "جارٍ التنزيل…"
-        setUpdateLoading(true)
-        updateStatusText.text = ""
-        updateProgress.visibility = View.VISIBLE
-        updateProgress.progress = 0
-        Thread {
-            val urls = listOf(mirrorApkUrl, githubApkUrl).filter { it.isNotEmpty() }
-            var done: File? = null
-            for (url in urls) {
-                try {
-                    val dir = File(cacheDir, "updates").apply { mkdirs() }
-                    val part = File(dir, "Madar-v" + latestVersion + ".apk.part")
-                    val target = File(dir, "Madar-v" + latestVersion + ".apk")
-                    val conn = URL(url).openConnection() as HttpURLConnection
-                    conn.connectTimeout = 10000; conn.readTimeout = 30000
-                    conn.instanceFollowRedirects = true
-                    if (conn.responseCode != 200) continue
-                    val total = conn.contentLengthLong
-                    var read = 0L; var lastPct = -1
-                    conn.inputStream.use { input ->
-                        FileOutputStream(part).use { out ->
-                            val buf = ByteArray(64 * 1024)
-                            while (true) {
-                                val n = input.read(buf)
-                                if (n < 0) break
-                                out.write(buf, 0, n); read += n
-                                if (total > 0) {
-                                    val pct = (read * 100 / total).toInt()
-                                    if (pct != lastPct) {
-                                        lastPct = pct
-                                        runOnUiThread {
-                                            updateProgress.progress = pct
-                                            updateStatusText.text = "جارٍ التنزيل " + pct + "%"
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    if (total > 0 && read != total) continue
-                    if (target.exists()) target.delete()
-                    if (part.renameTo(target)) { done = target; break }
-                } catch (e: Exception) { /* try fallback */ }
+    private fun updatePrefs() = getSharedPreferences("madar_update", Context.MODE_PRIVATE)
+    private fun updateApkFile(): File =
+        File(File(getExternalFilesDir(null), "updates"), "Madar-v" + latestVersion + ".apk")
+
+    // Forced update downloads automatically via DownloadManager: no
+    // download button, continues in background if the user leaves the
+    // page/app, and progress reattaches on return from the persisted id.
+    private fun startOrReattachUpdateDownload() {
+        if (latestVersion.isEmpty()) return
+        val prefs = updatePrefs()
+        if (prefs.getString("version", "") == latestVersion) {
+            updateDownloadId = prefs.getLong("downloadId", -1L)
+            updateSourceIndex = prefs.getInt("sourceIndex", 0)
+            if (updateDownloadId > 0 && pollUpdateDownload()) return
+            val existing = updateApkFile()
+            if (existing.exists() && existing.length() > 0 && prefs.getBoolean("complete", false)) {
+                onUpdateDownloadComplete(existing); return
             }
-            updateDownloading = false
-            runOnUiThread {
-                updateButton.isEnabled = true
-                setUpdateLoading(false)
-                if (done != null) {
-                    downloadedApk = done
-                    updateProgress.progress = 100
-                    updateStatusText.text = "اكتمل التنزيل"
-                    updateButtonText.text = "تثبيت الآن"
-                    installApk(done)
-                } else {
-                    updateProgress.visibility = View.GONE
-                    updateStatusText.text = "تعذر التنزيل، تحقق من الاتصال وحاول مرة أخرى"
-                    updateButtonText.text = "إعادة المحاولة"
+        }
+        enqueueUpdateDownload(0)
+    }
+
+    private fun enqueueUpdateDownload(sourceIndex: Int) {
+        val urls = listOf(mirrorApkUrl, githubApkUrl).filter { it.isNotEmpty() }
+        if (urls.isEmpty()) return
+        updateSourceIndex = ((sourceIndex % urls.size) + urls.size) % urls.size
+        try {
+            val dir = File(getExternalFilesDir(null), "updates").apply { mkdirs() }
+            File(dir, "Madar-v" + latestVersion + ".apk").delete()
+            val request = DownloadManager.Request(Uri.parse(urls[updateSourceIndex])).apply {
+                setTitle("Madar " + latestVersion)
+                setDescription("جارٍ تنزيل التحديث")
+                setMimeType("application/vnd.android.package-archive")
+                setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
+                setAllowedOverMetered(true); setAllowedOverRoaming(true)
+                setDestinationInExternalFilesDir(
+                    this@MainActivity, null, "updates/Madar-v" + latestVersion + ".apk"
+                )
+            }
+            val dm = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+            updateDownloadId = dm.enqueue(request)
+            updatePrefs().edit().putString("version", latestVersion)
+                .putLong("downloadId", updateDownloadId)
+                .putInt("sourceIndex", updateSourceIndex)
+                .putBoolean("complete", false).apply()
+            installPromptShown = false
+            showUpdateDownloading(0)
+        } catch (e: Exception) {
+            scheduleUpdateRetry()
+        }
+    }
+
+    private fun showUpdateDownloading(pct: Int) {
+        updateDownloading = true
+        updateButton.visibility = View.GONE
+        updateProgress.visibility = View.VISIBLE
+        updateProgress.progress = pct
+        updateStatusText.text = "جارٍ التنزيل " + pct + "%"
+        setUpdateLoading(true)
+        updateHandler.removeCallbacks(updatePoll)
+        updateHandler.postDelayed(updatePoll, 500)
+    }
+
+    private fun scheduleUpdateRetry() {
+        // Automatic retry/fallback: mirror -> GitHub -> mirror..., no button.
+        updateDownloading = true
+        setUpdateLoading(true)
+        updateProgress.visibility = View.VISIBLE
+        updateStatusText.text = "تعذر التنزيل، إعادة المحاولة تلقائيًا…"
+        updateHandler.postDelayed({ enqueueUpdateDownload(updateSourceIndex + 1) }, 5000)
+    }
+
+    // Returns true if a persisted download was found and handled.
+    private fun pollUpdateDownload(): Boolean {
+        if (updateDownloadId <= 0) return false
+        val dm = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+        val cursor = try {
+            dm.query(DownloadManager.Query().setFilterById(updateDownloadId))
+        } catch (e: Exception) { null } ?: return false
+        cursor.use {
+            if (!it.moveToFirst()) return false
+            val status = it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+            val downloaded = it.getLong(it.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
+            val total = it.getLong(it.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES))
+            when (status) {
+                DownloadManager.STATUS_SUCCESSFUL -> {
+                    val file = updateApkFile()
+                    if (file.exists() && file.length() > 0) onUpdateDownloadComplete(file)
+                    else scheduleUpdateRetry()
+                }
+                DownloadManager.STATUS_FAILED -> {
+                    val urls = listOf(mirrorApkUrl, githubApkUrl).filter { u -> u.isNotEmpty() }
+                    if (updateSourceIndex < urls.lastIndex) enqueueUpdateDownload(updateSourceIndex + 1)
+                    else scheduleUpdateRetry()
+                }
+                else -> {
+                    val pct = if (total > 0) ((downloaded * 100) / total).toInt().coerceIn(0, 100) else 0
+                    if (!updateDownloading || updateDownloadingRow.visibility != View.VISIBLE) showUpdateDownloading(pct)
+                    else {
+                        updateProgress.progress = pct
+                        updateStatusText.text = "جارٍ التنزيل " + pct + "%"
+                    }
                 }
             }
-        }.start()
+            return true
+        }
+    }
+
+    private fun onUpdateDownloadComplete(file: File) {
+        updateDownloading = false
+        downloadedApk = file
+        updatePrefs().edit().putBoolean("complete", true).apply()
+        updateHandler.removeCallbacks(updatePoll)
+        setUpdateLoading(false)
+        updateProgress.visibility = View.VISIBLE
+        updateProgress.progress = 100
+        updateStatusText.text = "اكتمل التنزيل 100%"
+        updateButtonText.text = "تثبيت الآن"
+        updateButton.visibility = View.VISIBLE
+        if (!installPromptShown) { installPromptShown = true; installApk(file) }
     }
 
     private fun installApk(file: File) {
@@ -844,7 +925,16 @@ class MainActivity : ComponentActivity() {
         webView.saveState(outState)
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (::updateView.isInitialized && updateView.visibility == View.VISIBLE && latestVersion.isNotEmpty()) {
+            if (!pollUpdateDownload()) startOrReattachUpdateDownload()
+        }
+    }
+
     override fun onDestroy() {
+        try { unregisterReceiver(updateReceiver) } catch (e: Exception) { }
+        updateHandler.removeCallbacks(updatePoll)
         try {
             getSystemService(ConnectivityManager::class.java)
                 .unregisterNetworkCallback(networkCallback)
