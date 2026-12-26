@@ -1603,6 +1603,7 @@ const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
 
 /* ---------- API ---------- */
+function madarDevicePayload() { let id=''; try { if (window.MadarNative && window.MadarNative.getDeviceId) id=window.MadarNative.getDeviceId(); } catch(e) {} try { if (!id) id=localStorage.getItem('madar_device_id')||''; if (!id) { id=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():'dev-'+Date.now()+'-'+Math.random().toString(36).slice(2); } localStorage.setItem('madar_device_id',id); } catch(e) { if(!id) id='dev-'+Date.now(); } return { device_id:id, device_name:navigator.userAgent.slice(0,80), device_type:window.MadarNative?'app':'web', language:currentLang() }; }
 async function api(action, payload) {
   if (!MADAR_API_URL) {
     const err = new Error('SERVICE_NOT_CONNECTED');
@@ -2057,7 +2058,7 @@ $('#authPasswordForm').addEventListener('submit', async e => {
   try {
     const data = await api('completeRegistration', {
       email: pendingAuth.email, setup_token: pendingAuth.setupToken, password,
-      device_name: navigator.userAgent.slice(0, 80), device_type: 'web'
+      ...madarDevicePayload()
     });
     pendingAuth.setupToken = '';
     onLoggedIn(data.session_token, data.profile);
@@ -2083,7 +2084,7 @@ $('#loginForm').addEventListener('submit', async e => {
   const btn = $('#loginSubmit');
   setLoading(btn, true);
   try {
-    const data = await api('login', { email, password, device_name: navigator.userAgent.slice(0, 80), device_type: 'web' });
+    const data = await api('login', { email, password, ...madarDevicePayload() });
     onLoggedIn(data.session_token, data.profile);
     toast('تم تسجيل دخولك بنجاح.');
     showScreen('home', false);
