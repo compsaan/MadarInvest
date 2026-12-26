@@ -623,6 +623,15 @@ html[dir="ltr"] #screen-welcome .welcome-footer div{justify-content:flex-start}
 #screen-welcome .welcome-brand{margin-top:4px}
 #screen-welcome .welcome-brand img{width:28px;height:28px}
 }
+/* madar-welcome-safe-fit-v1: cut marked black top space; safe top/bottom margins; all details visible without scrolling */
+#app:has(#screen-welcome.active){padding-bottom:calc(14px + env(safe-area-inset-bottom))}
+#screen-welcome .welcome{padding-top:calc(14px + env(safe-area-inset-top))!important}
+#screen-welcome .welcome-header{min-height:0}
+#screen-welcome .welcome-copy{margin-top:8px}
+#screen-welcome .welcome-footer{margin-top:8px;padding-bottom:6px}
+@media(max-height:760px){#screen-welcome .welcome{padding-top:calc(10px + env(safe-area-inset-top))!important}#screen-welcome .welcome-copy{margin-top:4px}}
+@media(max-height:680px){#screen-welcome .welcome-copy{margin-top:2px}}
+@media(max-height:600px){#screen-welcome .welcome{padding-top:calc(8px + env(safe-area-inset-top))!important}#screen-welcome .welcome-copy{margin-top:0}}
 </style>
 </head>
 <body>
