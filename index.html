@@ -3891,7 +3891,9 @@ function renderHomeCoins() {
   });
 }
 function renderMarketsData(data) {
-  marketsData = data.markets || [];
+  const incoming = data.markets || [];
+  if (window.__madarLiveTicks) incoming.forEach(m=>{const t=window.__madarLiveTicks[m.symbol];if(t&&t.at>=(Date.parse(data.updated_at||'')||0)){m.price=t.price;m.change_24h_percent=t.change;m.volume_24h=t.volume;m.source=t.source;m.source_updated_at=new Date(t.at).toISOString();m.is_stale=false;if(Array.isArray(m.sparkline_24h)&&m.sparkline_24h.length)m.sparkline_24h[m.sparkline_24h.length-1]=t.price;}});
+  marketsData = incoming;
   if(Array.isArray(data.watchlist)){confirmedWatchlist.clear();data.watchlist.forEach(x=>confirmedWatchlist.add(x));saveWatchlistLocal();}
   marketsData.forEach(m=>{if(m.watching===true||m.is_watched===true)confirmedWatchlist.add(m.symbol);});
   if (!marketsData.length) return false;
@@ -3906,8 +3908,8 @@ function renderMarketsData(data) {
   renderSelectedAsset();
   return true;
 }
-async function loadMarkets() {
-  try {
+async function loadMarkets(poll) {
+  if(!poll) try {
     const cached = JSON.parse(localStorage.getItem('madar_markets_cache') || 'null');
     if (cached) renderMarketsData(Object.assign({},cached,{is_stale:true}));
   } catch (e) { /* ignore */ }
@@ -3926,6 +3928,146 @@ $('#marketsRetry').addEventListener('click', loadMarkets);
 $('#marketSearch').addEventListener('input', applyMarketFilters);
 $('#screen-markets [data-chip-group="markets"]').addEventListener('click', e => { if(e.target.closest('.chip')) applyMarketFilters(); });
 loadMarkets();
+
+/* ---------- live tick prices (Binance WebSocket, honest fallback) ---------- */
+window.__madarLiveTicks = window.__madarLiveTicks || {};
+const liveState = { ws:null, endpoint:0, attempt:0, timer:null, watchdog:null, pollTimer:null,
+  connected:false, lastTickAt:0, source:'Binance', dirty:new Set(), flushTimer:null, lastSparkAt:0, stopped:false };
+const LIVE_ENDPOINTS = [
+  { name:'Binance', url:'wss://data-stream.binance.vision/stream?streams=', subscribe:false },
+  { name:'Binance US', url:'wss://stream.binance.us:9443/ws', subscribe:true }
+];
+function liveSymbols(){ return marketsData.map(m=>String(m.symbol||'').toUpperCase()).filter(Boolean); }
+function liveIsFresh(){ return liveState.connected && Date.now()-liveState.lastTickAt < 15000; }
+function fmtLiveTime(ts){ return new Date(ts).toLocaleTimeString('ar-SY',{hour:'2-digit',minute:'2-digit',second:'2-digit'}); }
+function renderLiveIndicator(){
+  const fresh = liveIsFresh();
+  const label = fresh ? '● مباشر · '+liveState.source+' · '+fmtLiveTime(liveState.lastTickAt)
+                      : null;
+  const hrs=$('#homeRatesSource');
+  if(hrs && fresh) hrs.textContent='المصدر: '+label;
+  if(fresh){
+    $('#marketsSource').textContent=liveState.source+' ● مباشر';
+    $('#marketsUpdated').textContent=fmtLiveTime(liveState.lastTickAt);
+    const as=$('#assetSource'); if(as)as.textContent=liveState.source+' ● مباشر';
+    const au=$('#assetUpdated'); if(au)au.textContent=fmtLiveTime(liveState.lastTickAt);
+    const af=$('#assetFreshness'); if(af)af.textContent='سعر مباشر لحظي من '+liveState.source+' عبر WebSocket؛ قد يتغير قبل تنفيذ أي أمر.';
+  }
+}
+function markLiveStale(){
+  if(liveState.connected && Date.now()-liveState.lastTickAt>=15000){
+    const hrs=$('#homeRatesSource');
+    if(hrs)hrs.textContent='المصدر: '+liveState.source+' · متأخر، آخر تحديث '+fmtLiveTime(liveState.lastTickAt);
+    $('#marketsUpdated').textContent=fmtLiveTime(liveState.lastTickAt)+' (متأخر)';
+    const au=$('#assetUpdated'); if(au)au.textContent=$('#marketsUpdated').textContent;
+    const af=$('#assetFreshness'); if(af)af.textContent='بيانات متأخرة أو محفوظة؛ المعروض ليس سعرًا مباشرًا.';
+  }
+}
+function flushLiveDom(){
+  liveState.flushTimer=null;
+  if(!liveState.dirty.size) return;
+  const dirty=new Set(liveState.dirty); liveState.dirty.clear();
+  renderHomeCoins(); updateHomeBalanceMeta();
+  const now=Date.now(), doSpark=now-liveState.lastSparkAt>=5000;
+  if(doSpark)liveState.lastSparkAt=now;
+  dirty.forEach(sym=>{
+    const m=marketsData.find(x=>x.symbol===sym); if(!m)return;
+    const row=document.querySelector('[data-open-asset="'+sym+'"]');
+    if(row){
+      const ch=Number(m.change_24h_percent);
+      const b=row.querySelector('.m-price b'); if(b)b.textContent=fmtPrice(m.price);
+      const c=row.querySelector('.m-price span'); if(c){c.textContent=fmtChange(m.change_24h_percent);c.className=(ch>=0?'mkt-up':'mkt-down')+' ltr';}
+      if(doSpark){const sp=row.querySelector('.m-spark'); if(sp)sp.innerHTML=sparkSvg(m.sparkline_24h,ch>=0,'m-'+sym.replace(/[^a-z0-9]/gi,''));}
+    }
+  });
+  if(state.screen==='asset-details' && dirty.has(selectedAssetSymbol)) renderSelectedAsset();
+  renderLiveIndicator();
+}
+function onLiveTick(d){
+  if(!d || d.e!=='24hrMiniTicker' || !d.s) return;
+  const sym=String(d.s).replace(/USDT$/,'');
+  const m=marketsData.find(x=>x.symbol===sym); if(!m)return;
+  const price=Number(d.c), open=Number(d.o);
+  if(!Number.isFinite(price)||price<=0)return;
+  const at=Number(d.E)||Date.now();
+  const change=Number.isFinite(open)&&open>0?(price-open)/open*100:m.change_24h_percent;
+  m.price=price; m.change_24h_percent=change; m.volume_24h=Number(d.q);
+  m.source=liveState.source; m.source_updated_at=new Date(at).toISOString(); m.is_stale=false;
+  if(Array.isArray(m.sparkline_24h)&&m.sparkline_24h.length)m.sparkline_24h[m.sparkline_24h.length-1]=price;
+  if(Array.isArray(m.sparkline_1h)&&m.sparkline_1h.length)m.sparkline_1h[m.sparkline_1h.length-1]=price;
+  window.__madarLiveTicks[sym]={price:price,change:change,volume:m.volume_24h,at:at,source:liveState.source};
+  liveState.lastTickAt=Date.now(); liveState.attempt=0;
+  liveState.dirty.add(sym);
+  if(!liveState.flushTimer)liveState.flushTimer=setTimeout(flushLiveDom,200);
+}
+function stopLivePolling(){ if(liveState.pollTimer){clearInterval(liveState.pollTimer);liveState.pollTimer=null;} }
+function startLivePolling(){
+  if(liveState.pollTimer||document.hidden)return;
+  liveState.pollTimer=setInterval(()=>{ if(!liveIsFresh()&&!document.hidden)loadMarkets(true); },15000);
+}
+function scheduleLiveReconnect(){
+  if(liveState.stopped||document.hidden)return;
+  startLivePolling();
+  const delays=[1000,2000,5000,10000,30000];
+  const wait=delays[Math.min(liveState.attempt,delays.length-1)];
+  liveState.attempt++;
+  clearTimeout(liveState.timer);
+  liveState.timer=setTimeout(connectLivePrices,wait);
+}
+function connectLivePrices(){
+  if(liveState.stopped||document.hidden||!('WebSocket' in window)){startLivePolling();return;}
+  const symbols=liveSymbols();
+  if(!symbols.length){liveState.timer=setTimeout(connectLivePrices,1500);return;}
+  if(liveState.ws&&(liveState.ws.readyState===0||liveState.ws.readyState===1))return;
+  const ep=LIVE_ENDPOINTS[liveState.endpoint%LIVE_ENDPOINTS.length];
+  liveState.source=ep.name;
+  const streams=symbols.map(s=>s.toLowerCase()+'usdt@miniTicker');
+  let ws;
+  try{ ws=new WebSocket(ep.subscribe?ep.url:ep.url+streams.join('/')); }
+  catch(e){ liveState.endpoint++; scheduleLiveReconnect(); return; }
+  liveState.ws=ws;
+  let gotData=false;
+  clearTimeout(liveState.watchdog);
+  liveState.watchdog=setTimeout(()=>{
+    if(!gotData&&liveState.ws===ws){ liveState.endpoint++; try{ws.close();}catch(e){} }
+  },9000);
+  ws.onopen=()=>{
+    if(ep.subscribe){ try{ws.send(JSON.stringify({method:'SUBSCRIBE',params:streams,id:1}));}catch(e){} }
+  };
+  ws.onmessage=ev=>{
+    let msg; try{msg=JSON.parse(ev.data);}catch(e){return;}
+    const d=msg&&msg.data?msg.data:msg;
+    if(d&&d.e==='24hrMiniTicker'){
+      if(!gotData){gotData=true;clearTimeout(liveState.watchdog);liveState.connected=true;stopLivePolling();}
+      onLiveTick(d);
+    }
+  };
+  ws.onerror=()=>{ try{ws.close();}catch(e){} };
+  ws.onclose=()=>{
+    if(liveState.ws===ws)liveState.ws=null;
+    const wasConnected=liveState.connected;
+    liveState.connected=false;
+    clearTimeout(liveState.watchdog);
+    markLiveStale();
+    if(!gotData)liveState.endpoint++;
+    if(!liveState.stopped&&!document.hidden)scheduleLiveReconnect();
+  };
+}
+setInterval(()=>{ markLiveStale(); if(!liveIsFresh())startLivePolling(); },5000);
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){
+    liveState.stopped=true; stopLivePolling(); clearTimeout(liveState.timer);
+    if(liveState.ws){try{liveState.ws.close();}catch(e){} liveState.ws=null;}
+    liveState.connected=false;
+  }else{
+    liveState.stopped=false; liveState.attempt=0;
+    loadMarkets(true); connectLivePrices();
+  }
+});
+window.addEventListener('online',()=>{liveState.attempt=0;connectLivePrices();});
+window.addEventListener('offline',()=>{markLiveStale();startLivePolling();});
+connectLivePrices();
+
 $('#txSearch').addEventListener('input', e => {
   if (e.target.value.trim().length === 1) toast('لا معاملات بعد للبحث فيها.');
 });
