@@ -853,6 +853,15 @@ class MainActivity : ComponentActivity() {
                 insets.isVisible(WindowInsetsCompat.Type.ime()) && ime.bottom > 0
             insets
         }
+        try {
+            ViewCompat.setOnApplyWindowInsetsListener(window.decorView) { _, insets ->
+                val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+                imeVisibleByInsets =
+                    insets.isVisible(WindowInsetsCompat.Type.ime()) && ime.bottom > 0
+                insets
+            }
+            ViewCompat.requestApplyInsets(root)
+        } catch (e: Exception) { /* page-side decision still governs */ }
         root.viewTreeObserver.addOnGlobalLayoutListener {
             val rect = Rect()
             root.getWindowVisibleDisplayFrame(rect)
@@ -902,11 +911,22 @@ class MainActivity : ComponentActivity() {
         // Forced update: back never bypasses the update screen.
         if (::updateView.isInitialized && updateView.visibility == View.VISIBLE) return
         if (offlineView.visibility == View.VISIBLE) { confirmExit(); return }
-        // First back with keyboard open: close keyboard ONLY, stay on
-        // the same screen. Second back (keyboard closed) navigates.
-        if (keyboardOpen()) { dismissKeyboardOnly(); return }
-        webView.evaluateJavascript("window.__madarBack ? window.__madarBack() : 'root'") { result ->
-            if (result == null || result.contains("root")) confirmExit()
+        // Deterministic: the PAGE decides. An editable focused means
+        // this back closes ONLY the keyboard (page blurs it, native
+        // hides the IME) and stays on the same screen — regardless of
+        // OEM IME-inset/viewport signals, which intermittently never
+        // fired on the user's phone (adjustResize + gesture nav), so
+        // back navigated with the keyboard still open. The next back,
+        // with nothing focused, navigates. Native signals remain only
+        // as a fallback if the page script is not ready yet.
+        webView.evaluateJavascript("window.__madarBack ? window.__madarBack() : 'nojs'") { result ->
+            when {
+                result != null && result.contains("keyboard") -> dismissKeyboardOnly()
+                result != null && result.contains("handled") -> { /* navigated in page */ }
+                result != null && result.contains("root") -> confirmExit()
+                keyboardOpen() -> dismissKeyboardOnly()
+                else -> confirmExit()
+            }
         }
     }
 
@@ -1118,6 +1138,9 @@ class MainActivity : ComponentActivity() {
             })();
             window.__madarBack = function() {
               try {
+                if (editable(document.activeElement)) {
+                  document.activeElement.blur(); report(); return 'keyboard';
+                }
                 var sheet = document.getElementById('actionSheet');
                 if (sheet && sheet.classList.contains('show')) { closeSheet(); return 'handled'; }
                 if (typeof state !== 'undefined' && state.history && state.history.length > 0) {
