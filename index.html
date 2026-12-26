@@ -17,6 +17,11 @@
 }
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 button,a,input,label,select,textarea{-webkit-tap-highlight-color:transparent}
+input,textarea{caret-color:#F0B90B}
+input::selection,textarea::selection{background:rgba(240,185,11,.32);color:#fff}
+input::-moz-selection,textarea::-moz-selection{background:rgba(240,185,11,.32);color:#fff}
+.code-box::selection,.code-input::selection{background:transparent;color:#fff}
+.code-box::-moz-selection,.code-input::-moz-selection{background:transparent;color:#fff}
 *:focus:not(:focus-visible){outline:none}
 html{scroll-behavior:smooth;background:#000;overscroll-behavior-y:none}
 body{
@@ -2173,6 +2178,11 @@ $('#welcomeAuthForm').addEventListener('submit', async e => {
 
 /* code boxes: paste/autofill distribution, auto-advance, backspace, auto-submit */
 const codeBoxes = $$('#authCodeBoxes .code-box');
+function focusCodeBox(box) {
+  if (!box) return;
+  box.focus({ preventScroll: true });
+  try { const end = box.value.length; box.setSelectionRange(end, end); } catch (e) {}
+}
 let authCodeSubmitting = false;
 let authCodeAutoSubmitted = '';
 function normalizeCodeDigits(value) {
@@ -2220,12 +2230,12 @@ function fillAuthCode(value, startIndex) {
   });
   clearAuthCodeError();
   const next = codeBoxes[Math.min(start + digits.length, codeBoxes.length - 1)];
-  if (next) { next.focus(); if (next.select) next.select(); }
+  if (next) focusCodeBox(next);
   maybeAutoSubmitAuthCode();
   return true;
 }
 codeBoxes.forEach((box, i) => {
-  box.addEventListener('focus', () => { if (box.value && box.select) box.select(); });
+  box.addEventListener('focus', () => { try { const end = box.value.length; box.setSelectionRange(end, end); } catch (e) {} });
   box.addEventListener('beforeinput', e => {
     if ((e.inputType === 'insertFromPaste' || e.inputType === 'insertReplacementText') && e.data) {
       const digits = normalizeCodeDigits(e.data);
@@ -2235,32 +2245,27 @@ codeBoxes.forEach((box, i) => {
   box.addEventListener('input', e => {
     const inserted = e && e.data != null ? normalizeCodeDigits(e.data) : '';
     const raw = normalizeCodeDigits(box.value);
-    if (inserted.length > 1 || raw.length > 1) {
+    if (inserted.length > 1 || (raw.length > 1 && !inserted)) {
       fillAuthCode(inserted.length > 1 ? inserted : raw, i);
       return;
     }
-    box.value = raw.slice(-1);
+    box.value = inserted ? inserted.slice(-1) : raw.slice(-1);
     box.classList.remove('invalid');
     clearAuthCodeError();
-    if (box.value && i < codeBoxes.length - 1) {
-      codeBoxes[i + 1].focus();
-      if (codeBoxes[i + 1].select) codeBoxes[i + 1].select();
-    }
+    if (inserted && box.value && i < codeBoxes.length - 1) focusCodeBox(codeBoxes[i + 1]);
     maybeAutoSubmitAuthCode();
   });
   box.addEventListener('keydown', e => {
     if (e.key === 'Backspace' && !box.value && i > 0) {
-      e.preventDefault();
-      codeBoxes[i - 1].focus();
-      if (codeBoxes[i - 1].select) codeBoxes[i - 1].select();
+      e.preventDefault(); focusCodeBox(codeBoxes[i - 1]);
     } else if (e.key === 'ArrowLeft' && i > 0) {
-      e.preventDefault(); codeBoxes[i - 1].focus();
+      e.preventDefault(); focusCodeBox(codeBoxes[i - 1]);
     } else if (e.key === 'ArrowRight' && i < codeBoxes.length - 1) {
-      e.preventDefault(); codeBoxes[i + 1].focus();
+      e.preventDefault(); focusCodeBox(codeBoxes[i + 1]);
     } else if (e.key === 'Home') {
-      e.preventDefault(); codeBoxes[0].focus();
+      e.preventDefault(); focusCodeBox(codeBoxes[0]);
     } else if (e.key === 'End') {
-      e.preventDefault(); codeBoxes[codeBoxes.length - 1].focus();
+      e.preventDefault(); focusCodeBox(codeBoxes[codeBoxes.length - 1]);
     }
   });
   box.addEventListener('paste', e => {
@@ -2341,10 +2346,7 @@ $('#authCodeForm').addEventListener('submit', async e => {
     setTimeout(() => $('#authPassword').focus(), 60);
   } catch (err) {
     showAuthCodeError(authError(err, 'الرمز غير صحيح أو منتهٍ. اطلب رمزًا جديدًا.'));
-    if (codeBoxes[0]) {
-      codeBoxes[0].focus();
-      if (codeBoxes[0].select) codeBoxes[0].select();
-    }
+    if (codeBoxes[0]) focusCodeBox(codeBoxes[0]);
   } finally {
     authCodeSubmitting = false;
     codeBoxes.forEach(b => { b.readOnly = false; });
