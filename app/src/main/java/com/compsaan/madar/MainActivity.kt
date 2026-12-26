@@ -64,8 +64,6 @@ import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.atomic.AtomicBoolean
-import com.google.android.gms.common.ConnectionResult
-import com.google.android.gms.common.GoogleApiAvailability
 
 class MainActivity : ComponentActivity() {
 
@@ -142,6 +140,9 @@ class MainActivity : ComponentActivity() {
                 // account. Background check below refreshes stale platform.
                 cacheMode = WebSettings.LOAD_DEFAULT
                 userAgentString = userAgentString + " MadarApp/" + BuildConfig.VERSION_NAME
+                setSupportZoom(false)
+                builtInZoomControls = false
+                displayZoomControls = false
             }
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
@@ -752,14 +753,14 @@ class MainActivity : ComponentActivity() {
                             reportError("activity_not_ready", "activity finishing or destroyed")
                             return@launch
                         }
-                        val playStatus = GoogleApiAvailability.getInstance()
-                            .isGooglePlayServicesAvailable(this@MainActivity)
-                        if (playStatus != ConnectionResult.SUCCESS) {
+                        val playServicesOk = try {
+                            val info = packageManager.getPackageInfo("com.google.android.gms", 0)
+                            info.applicationInfo?.enabled == true
+                        } catch (e: Exception) { false }
+                        if (!playServicesOk) {
                             reportError(
                                 "play_services_unavailable",
-                                "status=" + playStatus + " " +
-                                    (GoogleApiAvailability.getInstance()
-                                        .getErrorString(playStatus) ?: "")
+                                "Google Play services missing or disabled"
                             )
                             return@launch
                         }
