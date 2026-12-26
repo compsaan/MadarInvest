@@ -54,6 +54,14 @@ import android.os.Build
 import androidx.core.content.ContextCompat
 import com.google.firebase.FirebaseApp
 import com.google.firebase.messaging.FirebaseMessaging
+import androidx.credentials.CredentialManager
+import androidx.credentials.GetCredentialRequest
+import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.GetCredentialException
+import androidx.lifecycle.lifecycleScope
+import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
 
@@ -708,8 +716,51 @@ class MainActivity : ComponentActivity() {
     // Native session storage: token in app SharedPreferences, independent
     // of WebView origin (Pages vs mirror) and cache. Cleared only by the
     // platform on explicit logout / server-confirmed expiry.
-    class SessionBridge(private val ctx: Context) {
+    inner class SessionBridge(private val ctx: Context) {
         private fun prefs() = ctx.getSharedPreferences("madar_session_store", Context.MODE_PRIVATE)
+        @JavascriptInterface fun startGoogleSignIn(nonce: String) {
+            runOnUiThread {
+                lifecycleScope.launch {
+                    try {
+                        val googleIdOption = GetGoogleIdOption.Builder()
+                            .setFilterByAuthorizedAccounts(false)
+                            .setServerClientId(GOOGLE_WEB_CLIENT_ID)
+                            .setAutoSelectEnabled(false)
+                            .setNonce(nonce)
+                            .build()
+                        val request = GetCredentialRequest.Builder()
+                            .addCredentialOption(googleIdOption)
+                            .build()
+                        val result = CredentialManager.create(this@MainActivity)
+                            .getCredential(this@MainActivity, request)
+                        val credential = result.credential
+                        if (credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
+                            val googleCredential = GoogleIdTokenCredential.createFrom(credential.data)
+                            webView.evaluateJavascript(
+                                "window.__madarGoogleCredential && window.__madarGoogleCredential(" +
+                                    JSONObject.quote(googleCredential.idToken) + ")", null
+                            )
+                        } else {
+                            webView.evaluateJavascript(
+                                "window.__madarGoogleError && window.__madarGoogleError('failed')", null
+                            )
+                        }
+                    } catch (e: GetCredentialCancellationException) {
+                        webView.evaluateJavascript(
+                            "window.__madarGoogleError && window.__madarGoogleError('cancelled')", null
+                        )
+                    } catch (e: GetCredentialException) {
+                        webView.evaluateJavascript(
+                            "window.__madarGoogleError && window.__madarGoogleError('failed')", null
+                        )
+                    } catch (e: Exception) {
+                        webView.evaluateJavascript(
+                            "window.__madarGoogleError && window.__madarGoogleError('failed')", null
+                        )
+                    }
+                }
+            }
+        }
         @JavascriptInterface fun getDeviceId(): String { val p=ctx.getSharedPreferences("madar_device_store", Context.MODE_PRIVATE); var id=p.getString("device_id","") ?: ""; if(id.isEmpty()){ id=java.util.UUID.randomUUID().toString(); p.edit().putString("device_id",id).apply() }; return id }
         @JavascriptInterface fun getSessionToken(): String = prefs().getString("token", "") ?: ""
         @JavascriptInterface fun setSessionToken(token: String) {
@@ -722,6 +773,8 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         @Volatile var pendingPushToken: String? = null
+        private const val GOOGLE_WEB_CLIENT_ID =
+            "895591761026-1f85iv8m66vf4g11ph4rld3rtvegr4ci.apps.googleusercontent.com"
         private const val PRIMARY_URL = "https://compsaan.github.io/MadarInvest/"
         private const val MIRROR_URL =
             "https://cdn.jsdelivr.net/gh/compsaan/MadarInvest@main/index.html"
