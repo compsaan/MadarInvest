@@ -3876,6 +3876,43 @@ let assetHistoryLoading=false, assetHistoryExhausted=false, assetChartReviveTime
 let assetCandles = [], assetCandleKey = '', assetCandleSource = '';
 let coinPickerFilter = 'all';
 function candleKey(symbol,period){ return symbol+'|'+period+'|'+selectedChartTimeframe; }
+let assetCacheSavedAt=0, assetCacheStale=false, candlePersistTimer=null;
+function candleStoreKey(key){return 'madar_candles_v1_'+key;}
+function persistCandles(key,result){
+  try{
+    const rec={candles:(result.candles||[]).slice(-1500),source:result.source||'Binance',saved_at:Date.now()};
+    localStorage.setItem(candleStoreKey(key),JSON.stringify(rec));
+    let idx=[]; try{idx=JSON.parse(localStorage.getItem('madar_candles_index')||'[]');}catch(e){}
+    idx=[key].concat(idx.filter(k=>k!==key));
+    idx.slice(12).forEach(k=>{try{localStorage.removeItem(candleStoreKey(k));}catch(e){}});
+    localStorage.setItem('madar_candles_index',JSON.stringify(idx.slice(0,12)));
+    return rec.saved_at;
+  }catch(e){return 0;}
+}
+function readPersistedCandles(key){
+  try{
+    const rec=JSON.parse(localStorage.getItem(candleStoreKey(key))||'null');
+    if(!rec)return null;
+    const candles=normalizeCandles(rec.candles);
+    if(candles.length<2)return null;
+    return {candles:candles,source:rec.source||'Binance',saved_at:Number(rec.saved_at)||candles[candles.length-1].time*1000};
+  }catch(e){return null;}
+}
+function markAssetCacheStale(savedAt){
+  assetCacheSavedAt=savedAt||assetCacheSavedAt; assetCacheStale=true;
+  if(typeof liveIsFresh==='function'&&liveIsFresh())return;
+  const when=assetCacheSavedAt?new Date(assetCacheSavedAt):null;
+  const stamp=when?when.toLocaleString('ar-SY',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'—';
+  const au=$('#assetUpdated'); if(au)au.textContent=stamp+' (قديمة، تعذر التحديث)';
+  const af=$('#assetFreshness'); if(af)af.textContent='بيانات متأخرة أو محفوظة؛ المعروض ليس سعرًا مباشرًا.';
+}
+function schedulePersistCandles(){
+  if(candlePersistTimer||!assetCandleKey||!assetCandles.length)return;
+  candlePersistTimer=setTimeout(()=>{candlePersistTimer=null;const r={candles:assetCandles,source:assetCandleSource};const at=persistCandles(assetCandleKey,r);const c=candleCache.get(assetCandleKey);if(c){c.candles=assetCandles;c.saved_at=at;}},15000);
+}
+window.addEventListener('pagehide',()=>{if(assetCandleKey&&assetCandles.length)persistCandles(assetCandleKey,{candles:assetCandles,source:assetCandleSource});});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&assetCandleKey&&assetCandles.length)persistCandles(assetCandleKey,{candles:assetCandles,source:assetCandleSource});});
+
 function normalizeCandles(raw){
   const byTime = new Map();
   (Array.isArray(raw)?raw:[]).forEach(k=>{
@@ -3908,9 +3945,17 @@ async function fetchCandlesDirect(symbol,period,endTime,limit){
 async function loadAssetCandles(force){
   const symbol=selectedAssetSymbol, period=selectedAssetPeriod, key=candleKey(symbol,period);
   assetHistoryExhausted=false;
-  if(!force && candleCache.has(key)){ assetCandles=candleCache.get(key).candles; assetCandleSource=candleCache.get(key).source; assetCandleKey=key; applyAssetChartData(false); return; }
+  let cached=candleCache.get(key)||readPersistedCandles(key);
+  if(cached&&cached.candles&&cached.candles.length>=2){
+    candleCache.set(key,cached);
+    assetCandles=cached.candles; assetCandleSource=cached.source; assetCandleKey=key;
+    applyAssetChartData(false);
+    /* cached shown instantly; refresh silently below unless just fetched */
+    if(!force&&cached.fetched_at&&Date.now()-cached.fetched_at<30000){assetCacheStale=false;return;}
+    markAssetCacheStale(cached.saved_at);
+  } else cached=null;
   if(candleLoading.has(key)) return candleLoading.get(key);
-  setAssetChartEmpty('جارٍ جلب بيانات الشارت…');
+  if(!cached) setAssetChartEmpty('جارٍ جلب بيانات الشارت…');
   const job=(async()=>{
     let result=null;
     try{
@@ -3919,17 +3964,21 @@ async function loadAssetCandles(force){
       if(candles.length>=2) result={candles:candles,source:(d&&d.source)||'Binance'};
     }catch(e){}
     if(!result) result=await fetchCandlesDirect(symbol,period);
+    result.fetched_at=Date.now(); result.saved_at=persistCandles(key,result)||result.fetched_at;
     candleCache.set(key,result);
-    if(selectedAssetSymbol===symbol && selectedAssetPeriod===period){
+    if(selectedAssetSymbol===symbol && selectedAssetPeriod===period && candleKey(symbol,period)===key){
+      const hadCached=!!cached;
       assetCandles=result.candles; assetCandleSource=result.source; assetCandleKey=key;
-      applyAssetChartData(true); renderSelectedAssetMeta();
+      assetCacheStale=false; assetCacheSavedAt=result.saved_at;
+      applyAssetChartData(!hadCached); renderSelectedAssetMeta();
     }
     return result;
   })().catch(()=>{
-    if(selectedAssetSymbol===symbol && selectedAssetPeriod===period){
-      assetCandles=[]; assetCandleKey=key; setAssetChartEmpty('بيانات الشارت غير متاحة حاليًا');
-      $('#assetHigh').textContent='غير متاح'; $('#assetLow').textContent='غير متاح';
-      const cs=$('#assetChartStatus'); if(cs)cs.textContent='بيانات الشارت غير متاحة حاليًا';
+    if(selectedAssetSymbol===symbol && selectedAssetPeriod===period && candleKey(symbol,period)===key){
+      if(cached&&cached.candles.length){ assetCandles=cached.candles; assetCandleKey=key; applyAssetChartData(false); markAssetCacheStale(cached.saved_at); }
+      else { assetCandles=[]; assetCandleKey=key; setAssetChartEmpty('بيانات الشارت غير متاحة حاليًا');
+        $('#assetHigh').textContent='غير متاح'; $('#assetLow').textContent='غير متاح';
+        const cs=$('#assetChartStatus'); if(cs)cs.textContent='بيانات الشارت غير متاحة حاليًا'; }
     }
   }).finally(()=>candleLoading.delete(key));
   candleLoading.set(key,job);
@@ -3970,7 +4019,7 @@ async function loadOlderCandles(){
     if(!older.length){ assetHistoryExhausted=true; updateAssetChartStats(); return; }
     let range=null; try{range=assetChart&&assetChart.timeScale().getVisibleLogicalRange();}catch(e){}
     assetCandles=older.concat(assetCandles);
-    const cached=candleCache.get(key); if(cached)cached.candles=assetCandles;
+    const cached=candleCache.get(key); if(cached){cached.candles=assetCandles;cached.saved_at=persistCandles(key,cached);}
     if(assetSeries){ assetSeries.setData(seriesData()); if(assetVolumeSeries)assetVolumeSeries.setData(volumeData()); }
     if(range&&assetChart){ try{assetChart.timeScale().setVisibleLogicalRange({from:range.from+older.length,to:range.to+older.length});}catch(e){} }
     if(older.length<limit) assetHistoryExhausted=true;
@@ -4531,7 +4580,8 @@ function renderMarketsData(data) {
   if (!marketsData.length) return false;
   $('#marketsSource').textContent = data.source || 'Binance'; const as=$('#assetSource'); if(as) as.textContent=data.source||'Binance';
   const when = data.updated_at ? new Date(data.updated_at) : null;
-  $('#marketsUpdated').textContent = (when ? when.toLocaleTimeString('ar-SY', { hour: '2-digit', minute: '2-digit' }) : '—') +
+  if(data.is_stale) marketsData.forEach(m=>{m.is_stale=true;});
+  $('#marketsUpdated').textContent = (when ? (data.is_stale?when.toLocaleString('ar-SY',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):when.toLocaleTimeString('ar-SY', { hour: '2-digit', minute: '2-digit' })) : '—') +
     (data.is_stale ? ' (قديمة، تعذر التحديث)' : ''); const au=$('#assetUpdated'); if(au) au.textContent=$('#marketsUpdated').textContent;
   $('#marketsState').style.display = 'none';
   const hrs=$('#homeRatesSource'); if(hrs)hrs.textContent='المصدر: '+(data.source||'Binance')+' · آخر تحديث '+$('#marketsUpdated').textContent;
@@ -4539,6 +4589,11 @@ function renderMarketsData(data) {
   renderHomeCoins(); updateHomeBalanceMeta();
   renderSelectedAsset();
   return true;
+}
+let marketsPersistAt=0;
+function persistMarketsCacheThrottled(){
+  if(!marketsData.length||Date.now()-marketsPersistAt<15000)return; marketsPersistAt=Date.now();
+  try{localStorage.setItem('madar_markets_cache',JSON.stringify({markets:marketsData,source:liveState.source||'Binance',updated_at:new Date(liveState.lastTickAt||Date.now()).toISOString()}));}catch(e){}
 }
 async function loadMarkets(poll) {
   if(!poll) try {
@@ -4596,7 +4651,7 @@ function markLiveStale(){
   }
 }
 function flushLiveDom(){
-  liveState.flushTimer=null;
+  liveState.flushTimer=null; schedulePersistCandles(); persistMarketsCacheThrottled();
   if(!liveState.dirty.size) return;
   const dirty=new Set(liveState.dirty); liveState.dirty.clear();
   renderHomeCoins(); updateHomeBalanceMeta();
