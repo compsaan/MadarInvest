@@ -1361,7 +1361,7 @@ html[dir="ltr"] #screen-home .home-referral-copy,html[dir="ltr"] #screen-asset-d
 .asset-chart-empty{position:absolute;inset:0;display:grid;place-items:center;color:#9A9996;font-size:12px;text-align:center;padding:20px;pointer-events:none}
 .asset-chart-empty[hidden]{display:none}
 .asset-ohlc{min-height:16px;margin:2px 0 4px;color:#B9B6AE;font-size:10px;line-height:1.5;direction:ltr;text-align:left;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.asset-ohlc b{font-weight:700}.asset-ohlc .up{color:#00E676}.asset-ohlc .down{color:#FF3D5A}
-.asset-last-price-seg{position:absolute;z-index:6;height:0;border-top:1px dashed #F0B90B;pointer-events:none;display:none}
+.asset-last-price-seg{position:absolute;z-index:6;height:0;border-top:1px dashed #F0B90B;pointer-events:none;display:none;transform:translateY(-.5px)} .asset-chart-tools{position:relative}.asset-chart-gear{width:38px;height:38px;border:1px solid #ffffff14;background:#141414;color:#F0B90B;border-radius:12px;display:grid;place-items:center;cursor:pointer;flex:none}.asset-chart-gear svg{width:20px;height:20px}.asset-chart-gear.active{background:#F0B90B;color:#19130C}.asset-chart-settings{position:absolute;z-index:30;top:44px;inset-inline-start:0;background:#111;border:1px solid #ffffff1f;border-radius:14px;padding:10px;box-shadow:0 16px 40px #000c}.asset-chart-settings[hidden]{display:none}.asset-chart-settings-label{color:#9A9996;font-size:10px;margin:0 2px 7px}
 .asset-tools{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0;direction:ltr}
 .asset-tool{border:1px solid #ffffff14;background:#141414;color:#CFCFCF;border-radius:9px;min-height:30px;padding:5px 9px;font:inherit;font-size:10.5px;cursor:pointer}
 .asset-tool.active{background:#F0B90B;color:#19130C;border-color:#F0B90B;font-weight:700}
@@ -1853,13 +1853,8 @@ html[dir="ltr"] #screen-home .home-referral-copy,html[dir="ltr"] #screen-asset-d
     <div id="assetPrice">—</div>
     <div class="asset-price-change"><span id="assetChange">—</span><small>خلال 24 ساعة</small></div>
   </div>
-  <div class="asset-chart-tools"><div class="asset-chart-types" role="group" aria-label="نوع الرسم"><button type="button" class="asset-chart-type active" data-chart-type="candles" aria-pressed="true">الشموع</button><button type="button" class="asset-chart-type" data-chart-type="line" aria-pressed="false">خط</button><button type="button" class="asset-chart-type" data-chart-type="area" aria-pressed="false">مساحة</button></div><span class="asset-chart-hint">اسحب للحركة وقرّب بإصبعين داخل الشارت</span></div>
+  <div class="asset-chart-tools"><button type="button" class="asset-chart-gear" id="assetChartGearBtn" aria-label="إعدادات الشارت" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.51 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9c.24.6.86 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg></button><div class="asset-chart-settings" id="assetChartSettings" hidden><div class="asset-chart-settings-label">نوع الرسم</div><div class="asset-chart-types" role="group" aria-label="نوع الرسم"><button type="button" class="asset-chart-type active" data-chart-type="candles" aria-pressed="true">الشموع</button><button type="button" class="asset-chart-type" data-chart-type="line" aria-pressed="false">خط</button><button type="button" class="asset-chart-type" data-chart-type="area" aria-pressed="false">مساحة</button></div></div><span class="asset-chart-hint">اسحب للحركة وقرّب بإصبعين داخل الشارت</span></div>
   <div class="asset-chart"><div class="asset-ohlc" id="assetOhlc" aria-live="off"></div><div id="assetChart" role="img" aria-label="رسم سعر الأصل من نقاط المصدر للفترة المحددة"><div class="asset-chart-empty" id="assetChartEmpty">جارٍ جلب بيانات الشارت…</div><div class="asset-last-price-seg" id="assetLastPriceSeg"></div><canvas id="assetDrawCanvas"></canvas></div><a class="asset-chart-credit" href="https://www.tradingview.com/" target="_blank" rel="noopener noreferrer">Charts by TradingView</a></div>
-  <div class="asset-periods" role="group" aria-label="فترة الرسم">
-    <button class="asset-period" data-period="1H" aria-pressed="false">1H</button><button class="asset-period active" data-period="1D" aria-pressed="true">1D</button>
-    <button class="asset-period" data-period="1W" aria-pressed="false">1W</button><button class="asset-period" data-period="1M" aria-pressed="false">1M</button>
-    <button class="asset-period" data-period="1Y" aria-pressed="false">1Y</button><button class="asset-period" data-period="ALL" aria-pressed="false">ALL</button>
-  </div>
   <div class="asset-periods asset-timeframes" role="group" aria-label="إطار الشمعة"><span style="align-self:center;color:#9A9996;font-size:10px">الشمعة</span><button class="asset-period" data-timeframe="15m" aria-pressed="false">15m</button><button class="asset-period" data-timeframe="30m" aria-pressed="false">30m</button><button class="asset-period" data-timeframe="1h" aria-pressed="false">1h</button><button class="asset-period" data-timeframe="2h" aria-pressed="false">2h</button><button class="asset-period" data-timeframe="4h" aria-pressed="false">4h</button><button class="asset-period" data-timeframe="1d" aria-pressed="false">1d</button><button class="asset-period" data-timeframe="1w" aria-pressed="false">1w</button></div>
   <div class="asset-tools" role="group" aria-label="أدوات الشارت">
     <button type="button" class="asset-tool" data-indicator="ma" aria-pressed="false">MA</button>
@@ -3995,7 +3990,7 @@ function updateLastPriceSegment(){
   try{axisW=assetChart.priceScale('right').width()||0;}catch(e){}
   const plotW=box.clientWidth-axisW;
   if(x==null||y==null||x<0||x>plotW||y<0||y>box.clientHeight){seg.style.display='none';return;}
-  const left=Math.min(plotW,x+5);
+  const left=Math.min(plotW,Math.max(0,x)); seg.style.borderTopColor=last.close>=last.open?'#00E676':'#FF1744';
   seg.style.display='block'; seg.style.left=left+'px'; seg.style.top=y+'px';
   seg.style.width=Math.max(0,plotW-left)+'px';
 }
@@ -4040,7 +4035,7 @@ function ensureAssetChart(){
     grid:{vertLines:{color:'rgba(255,255,255,.07)'},horzLines:{color:'rgba(255,255,255,.07)'}},
     crosshair:{mode:LightweightCharts.CrosshairMode.Normal,vertLine:{color:'rgba(240,185,11,.75)',width:1,style:LightweightCharts.LineStyle.Dashed,labelBackgroundColor:'#F0B90B',labelVisible:true},horzLine:{color:'rgba(240,185,11,.75)',width:1,style:LightweightCharts.LineStyle.Dashed,labelBackgroundColor:'#F0B90B',labelVisible:true}},
     rightPriceScale:{borderColor:'rgba(255,255,255,.16)',scaleMargins:{top:.07,bottom:.16},entireTextOnly:true},
-    timeScale:{borderColor:'rgba(255,255,255,.16)',timeVisible:selectedAssetPeriod==='1H'||selectedAssetPeriod==='1D',secondsVisible:false,rightOffset:5,barSpacing:8,minBarSpacing:1.5,fixLeftEdge:false,fixRightEdge:false,lockVisibleTimeRangeOnResize:true},
+    timeScale:{borderColor:'rgba(255,255,255,.16)',timeVisible:['15m','30m','1h','2h','4h'].includes(selectedChartTimeframe),secondsVisible:false,rightOffset:5,barSpacing:8,minBarSpacing:1.5,fixLeftEdge:false,fixRightEdge:false,lockVisibleTimeRangeOnResize:true},
     handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:true},
     handleScale:{axisPressedMouseMove:true,mouseWheel:true,pinch:true},
     kineticScroll:{touch:true,mouse:true},
@@ -4089,7 +4084,7 @@ function applyAssetChartData(fit){
   resizeAssetChart();
   if(!assetSeries || assetSeriesType!==selectedChartType) createAssetSeries();
   assetChart.applyOptions({localization:{locale:chartLocale(),priceFormatter:v=>fmtPrice(v).replace('$','')},
-    timeScale:{timeVisible:selectedAssetPeriod==='1H'||selectedAssetPeriod==='1D',secondsVisible:false}});
+    timeScale:{timeVisible:['15m','30m','1h','2h','4h'].includes(selectedChartTimeframe),secondsVisible:false}});
   assetSeries.setData(seriesData());
   if(assetVolumeSeries)assetVolumeSeries.setData(volumeData());
   setOhlcReadout(assetCandles[assetCandles.length-1]);
@@ -4106,7 +4101,7 @@ function updateAssetChartStats(){
   $('#assetLow').textContent=fmtPrice(Math.min.apply(null,assetCandles.map(c=>c.low)));
   const cfg=chartCfg();
   const cs=$('#assetChartStatus');
-  if(cs)cs.textContent='شموع حقيقية من '+(assetCandleSource||'Binance')+' · المدى '+selectedAssetPeriod+' · الشمعة '+cfg.interval+' · '+assetCandles.length+' شمعة'+(assetHistoryExhausted?' · وصلت لبداية التاريخ المتاح':' · اسحب لليسار لتحميل الأقدم');
+  if(cs)cs.textContent='شموع حقيقية من '+(assetCandleSource||'Binance')+' · الشمعة '+cfg.interval+' · '+assetCandles.length+' شمعة'+(assetHistoryExhausted?' · وصلت لبداية التاريخ المتاح':' · اسحب لليسار لتحميل الأقدم');
 }
 function updateLiveCandle(price,atMs){
   price=Number(price); if(!Number.isFinite(price)||price<=0||!assetCandles.length) return;
@@ -4121,7 +4116,7 @@ function updateLiveCandle(price,atMs){
     last.close=price; last.high=Math.max(last.high,price); last.low=Math.min(last.low,price);
   }
   if(assetSeries && state.screen==='asset-details'){
-    try{ assetSeries.update(selectedChartType==='candles'?last:{time:last.time,value:last.close}); if(assetVolumeSeries)assetVolumeSeries.update({time:last.time,value:Number(last.volume)||0,color:last.close>=last.open?'rgba(0,230,118,.42)':'rgba(255,61,90,.42)'}); setOhlcReadout(last); updateLastPriceSegment(); }catch(e){}
+    try{ assetSeries.update(selectedChartType==='candles'?last:{time:last.time,value:last.close}); if(assetVolumeSeries)assetVolumeSeries.update({time:last.time,value:Number(last.volume)||0,color:last.close>=last.open?'rgba(0,230,118,.42)':'rgba(255,61,90,.42)'}); setOhlcReadout(last); scheduleLastPriceSegment(); }catch(e){}
   }
   updateAssetChartStats();
 }
@@ -4160,7 +4155,7 @@ function connectAssetKline(){
       const last=assetCandles[assetCandles.length-1];
       if(candle.time===last.time) assetCandles[assetCandles.length-1]=candle;
       else if(candle.time>last.time) assetCandles.push(candle);
-      if(assetSeries){ try{assetSeries.update(selectedChartType==='candles'?candle:{time:candle.time,value:candle.close}); if(assetVolumeSeries)assetVolumeSeries.update({time:candle.time,value:Number(candle.volume)||0,color:candle.close>=candle.open?'rgba(0,230,118,.42)':'rgba(255,61,90,.42)'}); setOhlcReadout(candle); updateLastPriceSegment();}catch(e){} }
+      if(assetSeries){ try{assetSeries.update(selectedChartType==='candles'?candle:{time:candle.time,value:candle.close}); if(assetVolumeSeries)assetVolumeSeries.update({time:candle.time,value:Number(candle.volume)||0,color:candle.close>=candle.open?'rgba(0,230,118,.42)':'rgba(255,61,90,.42)'}); setOhlcReadout(candle); scheduleLastPriceSegment();}catch(e){} }
       updateAssetChartStats();
     }
     const m=marketsData.find(x=>x.symbol===selectedAssetSymbol);
@@ -4344,7 +4339,7 @@ $('#assetAlertList').addEventListener('click',async e=>{
 function syncChartControls(){
   $$('[data-period]').forEach(b=>{const on=b.dataset.period===selectedAssetPeriod;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on));});
   $$('[data-chart-type]').forEach(b=>{const on=b.dataset.chartType===selectedChartType;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on));});
-  $$('[data-timeframe]').forEach(b=>{const on=b.dataset.timeframe===selectedChartTimeframe;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on));});
+  const assetChartGearBtn=$('#assetChartGearBtn'),assetChartSettings=$('#assetChartSettings'); function setChartSettingsOpen(open){if(!assetChartSettings||!assetChartGearBtn)return;assetChartSettings.hidden=!open;assetChartGearBtn.classList.toggle('active',open);assetChartGearBtn.setAttribute('aria-expanded',String(open));} if(assetChartGearBtn)assetChartGearBtn.addEventListener('click',e=>{e.stopPropagation();setChartSettingsOpen(assetChartSettings.hidden);}); document.addEventListener('click',e=>{if(assetChartSettings&&!assetChartSettings.hidden&&!e.target.closest('.asset-chart-tools'))setChartSettingsOpen(false);}); $$('[data-timeframe]').forEach(b=>{const on=b.dataset.timeframe===selectedChartTimeframe;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on));});
 }
 function selectAsset(symbol,openChart){
   if(!marketsData.some(m=>m.symbol===symbol)) return;
@@ -4456,9 +4451,8 @@ $('#coinPickerList').addEventListener('click',e=>{
   if(pick)selectAsset(pick.dataset.pickCoin,false);
 });
 $('#coinPickerFullList').addEventListener('click',()=>{closeCoinPicker();showScreen('markets-list');});
-$$('[data-period]').forEach(btn=>btn.addEventListener('click',()=>{selectedAssetPeriod=btn.dataset.period;selectedChartTimeframe=PERIOD_DEFAULT_TIMEFRAME[selectedAssetPeriod]||selectedChartTimeframe;persistAssetChoice();syncChartControls();assetCandles=[];assetCandleKey='';assetHistoryExhausted=false;loadAssetCandles(false);connectAssetKline();}));
 $$('[data-timeframe]').forEach(btn=>btn.addEventListener('click',()=>{if(selectedChartTimeframe===btn.dataset.timeframe)return;selectedChartTimeframe=btn.dataset.timeframe;persistAssetChoice();syncChartControls();assetCandles=[];assetCandleKey='';assetHistoryExhausted=false;loadAssetCandles(false);connectAssetKline();}));
-$$('[data-chart-type]').forEach(btn=>btn.addEventListener('click',()=>{selectedChartType=btn.dataset.chartType;persistAssetChoice();syncChartControls();applyAssetChartData(false);}));
+$$('[data-chart-type]').forEach(btn=>btn.addEventListener('click',()=>{selectedChartType=btn.dataset.chartType;persistAssetChoice();syncChartControls();setChartSettingsOpen(false);applyAssetChartData(false);scheduleLastPriceSegment();}));
 $('#assetRefreshBtn').addEventListener('click',async()=>{const b=$('#assetRefreshBtn');b.disabled=true;try{await loadMarkets();candleCache.delete(candleKey(selectedAssetSymbol,selectedAssetPeriod));await loadAssetCandles(true);}finally{b.disabled=false;}});
 ['assetBuyBtn','assetSellBtn'].forEach(id=>$('#'+id).addEventListener('click',()=>toast('خدمة تنفيذ الشراء والبيع غير مربوطة بعد. لم يتم إرسال أي أمر أو خصم أي رصيد.')));
 document.addEventListener('click',e=>{const row=e.target.closest('[data-open-asset], [data-home-coin]');if(!row)return;const symbol=row.dataset.openAsset||row.dataset.homeCoin;selectAsset(symbol,true);});
