@@ -1,0 +1,78 @@
+name: Build Madar SB Android
+on:
+  push:
+    branches: [android-app]
+    paths: [".github/workflows/build-madar-sb.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out Madar Supabase app code
+        uses: actions/checkout@v4
+        with:
+          repository: compsaan/MadarSupabase
+          ref: android-app
+          path: sb-app
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+      - name: Decode signing key and icons
+        working-directory: sb-app
+        env:
+          MADAR_KEYSTORE_B64: ${{ secrets.MADAR_KEYSTORE_B64 }}
+          MADAR_PASSWORD_B64: ${{ secrets.MADAR_PASSWORD_B64 }}
+        run: |
+          if [ -z "$MADAR_KEYSTORE_B64" ] || [ -z "$MADAR_PASSWORD_B64" ]; then
+            echo "::error::Missing MADAR_KEYSTORE_B64 or MADAR_PASSWORD_B64 repository secret"
+            exit 1
+          fi
+          mkdir -p signing
+          printf '%s' "$MADAR_KEYSTORE_B64" | base64 -d > signing/madar-supabase-release.jks
+          PASSWORD=$(printf '%s' "$MADAR_PASSWORD_B64" | base64 -d)
+          echo "::add-mask::$PASSWORD"
+          echo "MADAR_STORE_PASSWORD=$PASSWORD" >> "$GITHUB_ENV"
+          echo "MADAR_KEY_PASSWORD=$PASSWORD" >> "$GITHUB_ENV"
+          for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+            mkdir -p app/src/main/res/mipmap-$d
+            base64 -d icons/ic_launcher_$d.png.b64 > app/src/main/res/mipmap-$d/ic_launcher.png
+            base64 -d icons/ic_launcher_round_$d.png.b64 > app/src/main/res/mipmap-$d/ic_launcher_round.png
+          done
+          mkdir -p app/src/main/res/mipmap-xxxhdpi
+          base64 -d icons/ic_launcher_foreground.png.b64 > app/src/main/res/mipmap-xxxhdpi/ic_launcher_foreground.png
+      - name: Build release APK
+        working-directory: sb-app
+        run: gradle assembleRelease --stacktrace
+      - name: Name and publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(grep '^versionName=' sb-app/version.properties | cut -d= -f2)
+          APK="MadarSB-v${VERSION}.apk"
+          cp sb-app/app/build/outputs/apk/release/app-release.apk "$APK"
+          ls -l "$APK"
+          gh release create "sb-v${VERSION}" "$APK" --title "Madar SB v${VERSION}" --notes "Madar (Supabase) Android v${VERSION}" --target android-app || gh release upload "sb-v${VERSION}" "$APK" --clobber
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "APK=$APK" >> "$GITHUB_ENV"
+      - name: Publish APK and version file to main
+        run: |
+          git clone --depth 1 --branch main "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" main-branch
+          cd main-branch
+          mkdir -p downloads
+          cp "../$APK" "downloads/$APK"
+          printf '{"version":"%s","mirrorUrl":"https://cdn.jsdelivr.net/gh/compsaan/MadarInvest@main/downloads/%s","githubUrl":"https://github.com/compsaan/MadarInvest/releases/download/sb-v%s/%s"}\n' "$VERSION" "$APK" "$VERSION" "$APK" > app-version-sb.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "downloads/$APK" app-version-sb.json
+          if git diff --cached --quiet; then
+            echo "Nothing changed on main"
+          else
+            git commit -m "Publish Madar SB v$VERSION APK"
+            git push origin main
+          fi
