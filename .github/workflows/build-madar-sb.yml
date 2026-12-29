@@ -57,7 +57,7 @@ jobs:
           APK="MadarSB-v${VERSION}.apk"
           cp sb-app/app/build/outputs/apk/release/app-release.apk "$APK"
           ls -l "$APK"
-          gh release create "sb-v${VERSION}" "$APK" --title "Madar SB v${VERSION}" --notes "Madar (Supabase) Android v${VERSION}" --target android-app || gh release upload "sb-v${VERSION}" "$APK" --clobber
+          gh release create "sb-v${VERSION}" "$APK" --repo compsaan/MadarInvest --title "Madar SB v${VERSION}" --notes "Madar (Supabase) Android v${VERSION}" --target android-app || gh release upload "sb-v${VERSION}" "$APK" --repo compsaan/MadarInvest --clobber
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "APK=$APK" >> "$GITHUB_ENV"
       - name: Publish APK and version file to main
