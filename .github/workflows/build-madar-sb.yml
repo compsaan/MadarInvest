@@ -2,7 +2,7 @@ name: Build Madar SB Android
 on:
   push:
     branches: [android-app]
-    paths: [".github/workflows/build-madar-sb.yml"]
+    paths: [".github/workflows/build-madar-sb.yml", ".github/sb-build-trigger.txt"]
   workflow_dispatch:
 permissions:
   contents: write
