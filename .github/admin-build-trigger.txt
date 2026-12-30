@@ -1,1 +1,1 @@
-Madar Admin 1.0.2 build trigger 2026-12-30 progress + black screen fix
+Madar Admin 1.0.3 build trigger 2026-12-30 notification icon
